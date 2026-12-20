@@ -143,11 +143,9 @@ export function CurriculumLessonView({ lessonId }: { lessonId: string }) {
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <Badge className="text-[10px]">{t.german.classification[book.meta.classification]}</Badge>
-            <Badge variant="outline" className="gap-1 text-[10px] text-amber-600 dark:text-amber-400">
-              <AlertTriangle className="size-3" strokeWidth={2} />
-              {t.german.lessonView.underReview}
-            </Badge>
+            {/* Internal content-source classification and review state are kept in
+                the catalog/content manager and shown once at the track level —
+                never surfaced per lesson in the learner UI. */}
             {done && (
               <Badge className="gap-1 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
                 <CheckCircle2 className="size-3.5" strokeWidth={2} />
@@ -185,14 +183,6 @@ export function CurriculumLessonView({ lessonId }: { lessonId: string }) {
           </div>
         </div>
       </div>
-
-      {/* Original-supplementary notice for content placed inside a Momente shell */}
-      {book.isMomente && lesson.meta.classification === "original-supplementary" && (
-        <div className="flex items-start gap-2 rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 text-xs leading-relaxed text-amber-700 dark:text-amber-300">
-          <AlertTriangle className="mt-0.5 size-4 shrink-0" strokeWidth={2} />
-          <span>{t.german.lessonView.momenteOriginalNotice}</span>
-        </div>
-      )}
 
       {/* Section navigation */}
       <nav className="flex flex-wrap gap-1.5">
