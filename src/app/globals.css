@@ -1,0 +1,126 @@
+@import "tailwindcss";
+
+/* Enable class-based dark mode (driven by next-themes). */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * MY WAY — Design System
+ * Premium minimalist palette: refined Navy, warm White, soft Beige,
+ * and a subtle Gold accent. Tokens are semantic so themes swap cleanly.
+ */
+
+:root {
+  /* Surfaces — cool off-white with a faint lavender cast */
+  --background: #f6f7fb;
+  --foreground: #16213a; /* navy ink */
+  --card: #ffffff;
+  --card-foreground: #16213a;
+  --popover: #ffffff;
+  --popover-foreground: #16213a;
+
+  /* Brand — deep navy + soft periwinkle/lavender accent */
+  --primary: #17304f; /* deep navy */
+  --primary-foreground: #f7f9ff;
+  --secondary: #e9ebf7; /* soft lavender-blue */
+  --secondary-foreground: #1b2a44;
+  --accent: #6d78d6; /* soft periwinkle */
+  --accent-foreground: #ffffff;
+
+  /* Neutrals */
+  --muted: #eef0f8;
+  --muted-foreground: #5b6477;
+  --border: #e2e5f1;
+  --input: #e2e5f1;
+  --ring: #6d78d6;
+
+  /* Shape */
+  --radius: 0.85rem;
+}
+
+.dark {
+  --background: #0b1222; /* cool deep navy */
+  --foreground: #e7e9f5; /* soft off-white */
+  --card: #111a2e;
+  --card-foreground: #e7e9f5;
+  --popover: #111a2e;
+  --popover-foreground: #e7e9f5;
+
+  --primary: #4f7fd0; /* lifted blue for contrast on dark */
+  --primary-foreground: #ffffff;
+  --secondary: #1a2540;
+  --secondary-foreground: #e7e9f5;
+  --accent: #a9b2f5; /* soft lavender */
+  --accent-foreground: #0b1222;
+
+  --muted: #162238;
+  --muted-foreground: #9aa4ba;
+  --border: #1f2c47;
+  --input: #1f2c47;
+  --ring: #a9b2f5;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --radius-sm: calc(var(--radius) - 0.4rem);
+  --radius-md: calc(var(--radius) - 0.25rem);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 0.4rem);
+  --radius-2xl: calc(var(--radius) + 0.8rem);
+
+  /* Arabic font first so Arabic glyphs render in the premium typeface,
+     with the Latin typeface as the fallback for French/English. */
+  --font-sans: var(--font-arabic), var(--font-latin), ui-sans-serif, system-ui,
+    sans-serif;
+}
+
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+
+  html {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    background-color: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+  }
+
+  ::selection {
+    background-color: var(--accent);
+    color: var(--accent-foreground);
+  }
+}
+
+@layer utilities {
+  /* Subtle gold-tinted gradient used behind hero/brand areas. */
+  .bg-brand-glow {
+    background-image: radial-gradient(
+      60% 120% at 50% 0%,
+      color-mix(in oklab, var(--accent) 22%, transparent),
+      transparent 70%
+    );
+  }
+}

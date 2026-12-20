@@ -1,0 +1,61 @@
+"use client";
+
+import { useState } from "react";
+import { X } from "lucide-react";
+import { Sidebar, SidebarNav } from "./Sidebar";
+import { Topbar } from "./Topbar";
+import { Brand } from "./Brand";
+import { Button } from "@/components/ui/Button";
+import { AssistantLauncher } from "@/components/assistant/AssistantLauncher";
+import { useTranslation } from "@/components/providers/LanguageProvider";
+
+/**
+ * Responsive application shell: a fixed sidebar on desktop and a slide-in
+ * drawer on mobile, with a sticky top bar. RTL/LTR aware via logical
+ * properties (border-e, ms-auto, …).
+ */
+export function AppShell({ children }: { children: React.ReactNode }) {
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const t = useTranslation();
+
+  return (
+    <div className="flex min-h-dvh">
+      <Sidebar />
+
+      {/* Mobile drawer */}
+      {mobileOpen && (
+        <div className="fixed inset-0 z-40 lg:hidden">
+          <div
+            className="absolute inset-0 bg-foreground/30 backdrop-blur-sm"
+            onClick={() => setMobileOpen(false)}
+            aria-hidden
+          />
+          <aside className="absolute inset-y-0 start-0 flex w-72 max-w-[80%] flex-col border-e border-border bg-card shadow-xl">
+            <div className="flex h-16 items-center justify-between border-b border-border px-4">
+              <Brand />
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label={t.common.closeMenu}
+                onClick={() => setMobileOpen(false)}
+              >
+                <X className="size-5" strokeWidth={1.75} />
+              </Button>
+            </div>
+            <div className="flex-1 overflow-y-auto p-4">
+              <SidebarNav onNavigate={() => setMobileOpen(false)} />
+            </div>
+          </aside>
+        </div>
+      )}
+
+      <div className="flex min-w-0 flex-1 flex-col">
+        <Topbar onOpenMenu={() => setMobileOpen(true)} />
+        <main className="flex-1 pb-[env(safe-area-inset-bottom)]">{children}</main>
+      </div>
+
+      {/* AI assistant: present on every in-app route */}
+      <AssistantLauncher />
+    </div>
+  );
+}

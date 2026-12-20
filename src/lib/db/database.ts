@@ -1,0 +1,256 @@
+import Dexie, { type Table } from "dexie";
+import type {
+  Task,
+  OutboxEntry,
+  Habit,
+  HabitEntry,
+  Goal,
+  Milestone,
+  JournalEntry,
+  DomainEvent,
+  FocusSession,
+  GermanLessonProgress,
+  GermanVocabProgress,
+  GermanTestResult,
+  GermanMistake,
+  GermanNote,
+  GermanLessonMaterial,
+  FitnessWorkout,
+  FitnessExercise,
+  FitnessMeasurement,
+  FitnessRecord,
+  FitnessPhoto,
+  FitnessCoreStatus,
+  FitnessCoreLog,
+  ScheduleActivity,
+  ScheduleTemplate,
+  ScheduleCategory,
+} from "./types";
+import type { ImportedLessonRecord } from "@/lib/german/importSchema";
+
+/**
+ * MY WAY local database (IndexedDB via Dexie) — the local-first store.
+ * The UI reads/writes here first, so the app works fully offline. A later
+ * phase adds Supabase and flushes the `outbox` to it on reconnect.
+ *
+ * Schema upgrades are additive (new tables only), so existing user data is
+ * preserved across versions.
+ */
+export class MaVieDatabase extends Dexie {
+  tasks!: Table<Task, string>;
+  outbox!: Table<OutboxEntry, string>;
+  habits!: Table<Habit, string>;
+  habitEntries!: Table<HabitEntry, string>;
+  goals!: Table<Goal, string>;
+  milestones!: Table<Milestone, string>;
+  journal!: Table<JournalEntry, string>;
+  events!: Table<DomainEvent, string>;
+  focusSessions!: Table<FocusSession, string>;
+  germanLessonProgress!: Table<GermanLessonProgress, string>;
+  germanVocabProgress!: Table<GermanVocabProgress, string>;
+  germanImportedLessons!: Table<ImportedLessonRecord, string>;
+  germanTestResults!: Table<GermanTestResult, string>;
+  germanMistakes!: Table<GermanMistake, string>;
+  germanNotes!: Table<GermanNote, string>;
+  germanLessonMaterials!: Table<GermanLessonMaterial, string>;
+  fitnessWorkouts!: Table<FitnessWorkout, string>;
+  fitnessExercises!: Table<FitnessExercise, string>;
+  fitnessMeasurements!: Table<FitnessMeasurement, string>;
+  fitnessRecords!: Table<FitnessRecord, string>;
+  fitnessPhotos!: Table<FitnessPhoto, string>;
+  fitnessCoreStatus!: Table<FitnessCoreStatus, string>;
+  fitnessCoreLogs!: Table<FitnessCoreLog, string>;
+  scheduleActivities!: Table<ScheduleActivity, string>;
+  scheduleTemplates!: Table<ScheduleTemplate, string>;
+  scheduleCategories!: Table<ScheduleCategory, string>;
+
+  constructor() {
+    super("mavie");
+
+    // v1 — Planner tasks + sync outbox.
+    this.version(1).stores({
+      tasks: "id, date, done, order, category, updatedAt",
+      outbox: "id, entity, entityId, synced, createdAt",
+    });
+
+    // v2 — Habits, Goals, Journal.
+    this.version(2).stores({
+      tasks: "id, date, done, order, category, updatedAt",
+      outbox: "id, entity, entityId, synced, createdAt",
+      habits: "id, order, archived, updatedAt",
+      habitEntries: "id, habitId, date, [habitId+date]",
+      goals: "id, status, order, deadline, updatedAt",
+      milestones: "id, goalId, order",
+      journal: "id, date, mood, updatedAt",
+    });
+
+    // v3 — Domain event log (unified History + future Achievements source).
+    // Additive: only a new `events` store is introduced; existing data is kept.
+    this.version(3).stores({
+      tasks: "id, date, done, order, category, updatedAt",
+      outbox: "id, entity, entityId, synced, createdAt",
+      habits: "id, order, archived, updatedAt",
+      habitEntries: "id, habitId, date, [habitId+date]",
+      goals: "id, status, order, deadline, updatedAt",
+      milestones: "id, goalId, order",
+      journal: "id, date, mood, updatedAt",
+      events: "id, module, type, createdAt",
+    });
+
+    // v4 — Focus Mode sessions (Pomodoro). Additive: only a new store is added.
+    this.version(4).stores({
+      tasks: "id, date, done, order, category, updatedAt",
+      outbox: "id, entity, entityId, synced, createdAt",
+      habits: "id, order, archived, updatedAt",
+      habitEntries: "id, habitId, date, [habitId+date]",
+      goals: "id, status, order, deadline, updatedAt",
+      milestones: "id, goalId, order",
+      journal: "id, date, mood, updatedAt",
+      events: "id, module, type, createdAt",
+      focusSessions: "id, date, createdAt, taskId",
+    });
+
+    // v5 — Deutsch Academy progress (lesson completion + vocab SRS state).
+    // Additive: only two new stores are introduced; existing data is kept.
+    this.version(5).stores({
+      tasks: "id, date, done, order, category, updatedAt",
+      outbox: "id, entity, entityId, synced, createdAt",
+      habits: "id, order, archived, updatedAt",
+      habitEntries: "id, habitId, date, [habitId+date]",
+      goals: "id, status, order, deadline, updatedAt",
+      milestones: "id, goalId, order",
+      journal: "id, date, mood, updatedAt",
+      events: "id, module, type, createdAt",
+      focusSessions: "id, date, createdAt, taskId",
+      germanLessonProgress: "id, completed, updatedAt",
+      germanVocabProgress: "id, box, due, updatedAt",
+    });
+
+    // v6 — Deutsch Academy content manager: imported (authorized) lesson packs.
+    // Additive: only a new store is introduced; existing data is kept.
+    this.version(6).stores({
+      tasks: "id, date, done, order, category, updatedAt",
+      outbox: "id, entity, entityId, synced, createdAt",
+      habits: "id, order, archived, updatedAt",
+      habitEntries: "id, habitId, date, [habitId+date]",
+      goals: "id, status, order, deadline, updatedAt",
+      milestones: "id, goalId, order",
+      journal: "id, date, mood, updatedAt",
+      events: "id, module, type, createdAt",
+      focusSessions: "id, date, createdAt, taskId",
+      germanLessonProgress: "id, completed, updatedAt",
+      germanVocabProgress: "id, box, due, updatedAt",
+      germanImportedLessons: "id, bookId, unitId, updatedAt",
+    });
+
+    // v7 — Deutsch Academy learning system (D3): test/quiz/exam results,
+    // mistake log, and sticky notes — all track-agnostic (keyed by lesson or
+    // track id). Additive: only new stores are introduced; existing data kept.
+    this.version(7).stores({
+      tasks: "id, date, done, order, category, updatedAt",
+      outbox: "id, entity, entityId, synced, createdAt",
+      habits: "id, order, archived, updatedAt",
+      habitEntries: "id, habitId, date, [habitId+date]",
+      goals: "id, status, order, deadline, updatedAt",
+      milestones: "id, goalId, order",
+      journal: "id, date, mood, updatedAt",
+      events: "id, module, type, createdAt",
+      focusSessions: "id, date, createdAt, taskId",
+      germanLessonProgress: "id, completed, updatedAt",
+      germanVocabProgress: "id, box, due, updatedAt",
+      germanImportedLessons: "id, bookId, unitId, updatedAt",
+      germanTestResults: "id, lessonId, kind, createdAt",
+      germanMistakes: "id, lessonId, resolved, updatedAt",
+      germanNotes: "id, scope, updatedAt",
+    });
+
+    // v8 — Deutsch Academy "Meine Lernmaterialien" (D4): personal learning
+    // images attached per lesson, stored locally as data URLs. Additive: ONLY a
+    // new `germanLessonMaterials` store is introduced; every v7 store and its
+    // data are preserved untouched. The compound [lessonId+profileId] index
+    // keeps each lesson's gallery isolated (and ready to bind to a real user in
+    // S2 via profileId).
+    this.version(8).stores({
+      tasks: "id, date, done, order, category, updatedAt",
+      outbox: "id, entity, entityId, synced, createdAt",
+      habits: "id, order, archived, updatedAt",
+      habitEntries: "id, habitId, date, [habitId+date]",
+      goals: "id, status, order, deadline, updatedAt",
+      milestones: "id, goalId, order",
+      journal: "id, date, mood, updatedAt",
+      events: "id, module, type, createdAt",
+      focusSessions: "id, date, createdAt, taskId",
+      germanLessonProgress: "id, completed, updatedAt",
+      germanVocabProgress: "id, box, due, updatedAt",
+      germanImportedLessons: "id, bookId, unitId, updatedAt",
+      germanTestResults: "id, lessonId, kind, createdAt",
+      germanMistakes: "id, lessonId, resolved, updatedAt",
+      germanNotes: "id, scope, updatedAt",
+      germanLessonMaterials: "id, lessonId, profileId, createdAt, [lessonId+profileId]",
+    });
+
+    // v9 — Fitness section (workout planner + history/notes, exercise library,
+    // body measurements, personal records, private progress photos, and the
+    // Core & Spine Care subsection: status + session logs). Additive: ONLY new
+    // fitness stores are introduced; every v8 store and its data are preserved.
+    this.version(9).stores({
+      tasks: "id, date, done, order, category, updatedAt",
+      outbox: "id, entity, entityId, synced, createdAt",
+      habits: "id, order, archived, updatedAt",
+      habitEntries: "id, habitId, date, [habitId+date]",
+      goals: "id, status, order, deadline, updatedAt",
+      milestones: "id, goalId, order",
+      journal: "id, date, mood, updatedAt",
+      events: "id, module, type, createdAt",
+      focusSessions: "id, date, createdAt, taskId",
+      germanLessonProgress: "id, completed, updatedAt",
+      germanVocabProgress: "id, box, due, updatedAt",
+      germanImportedLessons: "id, bookId, unitId, updatedAt",
+      germanTestResults: "id, lessonId, kind, createdAt",
+      germanMistakes: "id, lessonId, resolved, updatedAt",
+      germanNotes: "id, scope, updatedAt",
+      germanLessonMaterials: "id, lessonId, profileId, createdAt, [lessonId+profileId]",
+      fitnessWorkouts: "id, profileId, date, [profileId+date], done, type",
+      fitnessExercises: "id, profileId, name",
+      fitnessMeasurements: "id, profileId, date, [profileId+date]",
+      fitnessRecords: "id, profileId, exerciseName, date",
+      fitnessPhotos: "id, profileId, date, createdAt, [profileId+date]",
+      fitnessCoreStatus: "id, profileId, [profileId+exerciseKey]",
+      fitnessCoreLogs: "id, profileId, exerciseKey, date, createdAt",
+    });
+
+    // v10 — My Schedule: activities (recurring occurrences materialized with a
+    // shared seriesId), reusable day templates, and custom categories. Additive:
+    // ONLY new schedule stores are introduced; every v9 store/data is preserved.
+    this.version(10).stores({
+      tasks: "id, date, done, order, category, updatedAt",
+      outbox: "id, entity, entityId, synced, createdAt",
+      habits: "id, order, archived, updatedAt",
+      habitEntries: "id, habitId, date, [habitId+date]",
+      goals: "id, status, order, deadline, updatedAt",
+      milestones: "id, goalId, order",
+      journal: "id, date, mood, updatedAt",
+      events: "id, module, type, createdAt",
+      focusSessions: "id, date, createdAt, taskId",
+      germanLessonProgress: "id, completed, updatedAt",
+      germanVocabProgress: "id, box, due, updatedAt",
+      germanImportedLessons: "id, bookId, unitId, updatedAt",
+      germanTestResults: "id, lessonId, kind, createdAt",
+      germanMistakes: "id, lessonId, resolved, updatedAt",
+      germanNotes: "id, scope, updatedAt",
+      germanLessonMaterials: "id, lessonId, profileId, createdAt, [lessonId+profileId]",
+      fitnessWorkouts: "id, profileId, date, [profileId+date], done, type",
+      fitnessExercises: "id, profileId, name",
+      fitnessMeasurements: "id, profileId, date, [profileId+date]",
+      fitnessRecords: "id, profileId, exerciseName, date",
+      fitnessPhotos: "id, profileId, date, createdAt, [profileId+date]",
+      fitnessCoreStatus: "id, profileId, [profileId+exerciseKey]",
+      fitnessCoreLogs: "id, profileId, exerciseKey, date, createdAt",
+      scheduleActivities: "id, profileId, date, [profileId+date], seriesId, status, categoryKey",
+      scheduleTemplates: "id, profileId",
+      scheduleCategories: "id, profileId",
+    });
+  }
+}
+
+export const db = new MaVieDatabase();
