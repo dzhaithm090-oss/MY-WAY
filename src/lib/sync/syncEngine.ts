@@ -95,12 +95,40 @@ export async function pushOutbox(supabase: SupabaseClient, userId: string): Prom
       latest.set(key, row);
     }
   }
-  const rows = Array.from(latest.values());
+  // Repair partial payloads. Some `update` mutations historically enqueued only
+  // a field patch (e.g. { order: 5 }) with NO `id`. Pushing that would store a
+  // cloud row whose payload lacks the primary key, and the next device's
+  // `table.put(payload)` would then throw "Evaluating the object store's key
+  // path did not yield a value" — wedging sync permanently. It would also
+  // replace the whole record with only the patched fields. For any non-delete
+  // row missing its id, substitute the FULL current local record (the authority
+  // for that id); if no local record exists (already deleted), skip it so a
+  // keyless row never reaches the cloud. This also heals entries already queued
+  // by older app versions.
+  const skipKeys = new Set<string>();
+  for (const [key, row] of latest) {
+    if (row.deleted) continue;
+    const pid = (row.payload as { id?: unknown }).id;
+    if (pid !== undefined && pid !== null) continue;
+    const binding = bindingFor(row.entity);
+    const full = binding ? ((await binding.table().get(row.entity_id)) as Record<string, unknown> | undefined) : undefined;
+    if (full && (full as { id?: unknown }).id != null) {
+      row.payload = full;
+      row.updated_at = recordStamp(full, binding!.stamp);
+    } else {
+      skipKeys.add(key);
+    }
+  }
 
-  await upsertChunked(supabase, rows);
-  // Mark exactly the entries we read as synced (not any enqueued meanwhile).
-  const ids = pending.map((m) => m.id);
-  await db.outbox.where("id").anyOf(ids).modify({ synced: 1 });
+  const rows = Array.from(latest.entries())
+    .filter(([key]) => !skipKeys.has(key))
+    .map(([, row]) => row);
+
+  if (rows.length > 0) await upsertChunked(supabase, rows);
+  // Mark synced only the entries actually represented by a pushed row; entries
+  // for a skipped (unrecoverable) key stay pending rather than being lost.
+  const ids = pending.filter((m) => !skipKeys.has(`${m.entity}\u0000${m.entityId}`)).map((m) => m.id);
+  if (ids.length > 0) await db.outbox.where("id").anyOf(ids).modify({ synced: 1 });
   return rows.length;
 }
 
@@ -174,6 +202,17 @@ export async function pull(supabase: SupabaseClient, userId: string): Promise<nu
       if (row.deleted) {
         await table.delete(row.entity_id);
         applied += 1;
+        continue;
+      }
+      // Guard: never put a record without its primary key. A malformed cloud
+      // row (payload missing `id`, e.g. written by an older buggy push) would
+      // otherwise throw "Evaluating the object store's key path did not yield a
+      // value" and, because the cursor only advances on success, wedge EVERY
+      // future sync. Skipping it preserves the local record and lets the cursor
+      // move past it so sync recovers on its own.
+      const payloadId = (row.payload as { id?: unknown } | null)?.id;
+      if (payloadId === undefined || payloadId === null) {
+        console.warn("[MY WAY sync] skipped malformed cloud row (no id)", row.entity, row.entity_id);
         continue;
       }
       const local = await table.get(row.entity_id);

@@ -69,6 +69,10 @@ export const fr: Dictionary = {
     synced: "Synchronisé",
     offline: "Hors ligne",
     syncError: "Erreur de synchronisation",
+    errorDetailTitle: "Message d'erreur réel du serveur",
+    retry: "Réessayer",
+    copy: "Copier",
+    copied: "Copié",
   },
   settings: {
     title: "Paramètres",

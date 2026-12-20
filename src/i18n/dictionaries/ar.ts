@@ -68,6 +68,10 @@ export const ar = {
     synced: "متزامن",
     offline: "دون اتصال",
     syncError: "خطأ في المزامنة",
+    errorDetailTitle: "رسالة الخطأ الفعلية من الخادم",
+    retry: "إعادة المحاولة",
+    copy: "نسخ",
+    copied: "تم النسخ",
   },
   settings: {
     title: "الإعدادات",
