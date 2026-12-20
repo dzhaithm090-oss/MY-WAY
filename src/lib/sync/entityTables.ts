@@ -45,6 +45,7 @@ export const ENTITY_BINDINGS: EntityBinding[] = [
   { entity: "scheduleTemplate", table: t(() => db.scheduleTemplates), stamp: "updatedAt" },
   { entity: "scheduleCategory", table: t(() => db.scheduleCategories), stamp: "updatedAt" },
   { entity: "dentalItem", table: t(() => db.dentalItems), stamp: "updatedAt" },
+  { entity: "dentalCardReview", table: t(() => db.dentalCardReviews), stamp: "updatedAt" },
   { entity: "aiChallenge", table: t(() => db.aiChallenges), stamp: "updatedAt" },
   { entity: "aiLetter", table: t(() => db.aiLetters), stamp: "updatedAt" },
   { entity: "aiEnergy", table: t(() => db.aiEnergy), stamp: "updatedAt" },

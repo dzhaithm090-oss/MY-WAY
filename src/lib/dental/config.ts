@@ -18,6 +18,7 @@ import {
   Layers,
   ClipboardList,
   Images,
+  Pill,
   type LucideIcon,
 } from "lucide-react";
 import type { DentalCategory, DentalSection } from "@/lib/db/types";
@@ -67,9 +68,20 @@ export const DENTAL_SECTIONS: SectionConfig[] = [
   { key: "radiology", icon: ScanLine, hasFiles: true, hasLinks: false, hasCategory: true, imagesOnly: true, fields: [{ key: "interpretation", multiline: true }, { key: "notes", multiline: true }] },
   { key: "materials", icon: FlaskConical, hasFiles: true, hasLinks: false, hasCategory: true, fields: [{ key: "properties", multiline: true }, { key: "uses", multiline: true }, { key: "advantages", multiline: true }, { key: "disadvantages", multiline: true }, { key: "notes", multiline: true }] },
   { key: "mistakes", icon: AlertTriangle, hasFiles: true, hasLinks: false, hasCategory: true, fields: [{ key: "whatHappened", multiline: true }, { key: "lessonLearned", multiline: true }] },
-  { key: "flashcards", icon: Layers, hasFiles: false, hasLinks: false, hasCategory: true, fields: [{ key: "question", multiline: true }, { key: "answer", multiline: true }] },
+  { key: "flashcards", icon: Layers, hasFiles: true, hasLinks: false, hasCategory: true, fields: [{ key: "question", multiline: true }, { key: "answer", multiline: true }] },
   { key: "treatment", icon: ClipboardList, hasFiles: true, hasLinks: false, hasCategory: true, fields: [{ key: "diagnosis", multiline: true }, { key: "options", multiline: true }, { key: "alternatives", multiline: true }, { key: "stages", multiline: true }] },
   { key: "gallery", icon: Images, hasFiles: true, hasLinks: false, hasCategory: true, imagesOnly: true, fields: [{ key: "notes", multiline: true }] },
+  { key: "pharma", icon: Pill, hasFiles: true, hasLinks: true, hasCategory: true, fields: [
+    { key: "genericName" },
+    { key: "commercial" },
+    { key: "indications", multiline: true },
+    { key: "mechanism", multiline: true },
+    { key: "dosage", multiline: true },
+    { key: "contraindications", multiline: true },
+    { key: "interactions", multiline: true },
+    { key: "adverseEffects", multiline: true },
+    { key: "dentalUse", multiline: true },
+  ] },
 ];
 
 const BY_KEY = new Map(DENTAL_SECTIONS.map((s) => [s.key, s]));

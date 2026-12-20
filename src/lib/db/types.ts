@@ -134,6 +134,7 @@ export type SyncEntity =
   | "scheduleTemplate"
   | "scheduleCategory"
   | "dentalItem"
+  | "dentalCardReview"
   | "aiChallenge"
   | "aiLetter"
   | "aiEnergy"
@@ -518,7 +519,8 @@ export type DentalSection =
   | "mistakes"
   | "flashcards"
   | "treatment"
-  | "gallery";
+  | "gallery"
+  | "pharma";
 
 /** Dental specialty taxonomy (stable keys; labels live in the dictionaries). */
 export type DentalCategory =
@@ -563,6 +565,21 @@ export interface DentalItem {
   createdAt: string;
   updatedAt: string;
   openedAt?: string;
+}
+
+/** Spaced-repetition state for one flashcard item (SM-2-lite). One per card. */
+export interface DentalCardReview {
+  id: string;
+  profileId: string;
+  itemId: string; // the flashcard DentalItem.id
+  due: string; // YYYY-MM-DD — next review date
+  interval: number; // days until next review
+  ease: number; // ease factor, clamped [1.3, 3.0]
+  reps: number; // successful reviews in a row
+  lapses: number; // times rated "again"
+  lastRated?: string; // YYYY-MM-DD of last review
+  createdAt: string;
+  updatedAt: string;
 }
 
 /* ------------------------------- MY WAY AI ------------------------------- */

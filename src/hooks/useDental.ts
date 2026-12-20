@@ -9,8 +9,9 @@ import {
   continueItems,
   countsBySection,
 } from "@/lib/repositories/dentalRepository";
+import { reviewMap } from "@/lib/repositories/dentalReviewRepository";
 import { db } from "@/lib/db/database";
-import type { DentalItem, DentalSection } from "@/lib/db/types";
+import type { DentalCardReview, DentalItem, DentalSection } from "@/lib/db/types";
 
 /** Items of one library, reactive. */
 export const useDentalItems = (section: DentalSection): DentalItem[] | undefined =>
@@ -39,3 +40,7 @@ export const useDentalContinue = (limit = 4): DentalItem[] | undefined =>
 /** Per-library counts (plus `favorites`), reactive. */
 export const useDentalCounts = (): Record<string, number> | undefined =>
   useLiveQuery(() => countsBySection(), []);
+
+/** Spaced-repetition review state (itemId → review), reactive. */
+export const useDentalReviews = (): Map<string, DentalCardReview> | undefined =>
+  useLiveQuery(() => reviewMap(), []);

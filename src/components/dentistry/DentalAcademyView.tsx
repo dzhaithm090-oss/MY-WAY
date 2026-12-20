@@ -14,6 +14,8 @@ import {
   FileText,
   ExternalLink,
   Pencil,
+  Brain,
+  RotateCcw,
 } from "lucide-react";
 import { Container } from "@/components/ui/Container";
 import { Badge } from "@/components/ui/Badge";
@@ -27,7 +29,11 @@ import {
   useDentalRecent,
   useDentalContinue,
   useDentalCounts,
+  useDentalReviews,
 } from "@/hooks/useDental";
+import { rateCard, revisionStats, dueCardIds, type CardRating } from "@/lib/repositories/dentalReviewRepository";
+import { useNow } from "@/lib/datetime";
+import { toDateKey } from "@/lib/dates";
 import {
   addItem,
   updateItem,
@@ -247,7 +253,163 @@ function HomeView({
 
 function SectionList({ section, onOpenItem }: { section: DentalSection; onOpenItem: (i: DentalItem) => void }) {
   const items = useDentalItems(section);
+  if (section === "flashcards") return <FlashcardsSection items={items} onOpenItem={onOpenItem} />;
   return <ItemGrid items={items} onOpenItem={onOpenItem} />;
+}
+
+/* ------------------------- Flashcards & revision ------------------------ */
+
+function FlashcardsSection({
+  items,
+  onOpenItem,
+}: {
+  items: DentalItem[] | undefined;
+  onOpenItem: (i: DentalItem) => void;
+}) {
+  const { dict } = useLanguage();
+  const r = dict.dental.revision;
+  const reviews = useDentalReviews();
+  const now = useNow();
+  const todayKey = now ? toDateKey(now) : null;
+  const [running, setRunning] = useState(false);
+
+  if (!items || !reviews || !todayKey) return <p className="py-8 text-center text-sm text-muted-foreground">…</p>;
+
+  const ids = items.map((i) => i.id);
+  const stats = revisionStats(ids, reviews, todayKey);
+  const queue = dueCardIds(ids, reviews, todayKey);
+
+  return (
+    <div className="space-y-4">
+      {items.length === 0 ? (
+        <p className="py-10 text-center text-sm text-muted-foreground">{r.noCards}</p>
+      ) : (
+        <>
+          <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
+            <RevStat value={stats.due} label={r.due} />
+            <RevStat value={stats.newCards} label={r.newCards} />
+            <RevStat value={stats.weak} label={r.weak} tone="warn" />
+            <RevStat value={stats.reviewedToday} label={r.reviewedToday} tone="good" />
+            <RevStat value={stats.total} label={dict.dental.sections.flashcards} />
+          </div>
+          <Button onClick={() => setRunning(true)} disabled={queue.length === 0} className="w-full gap-2">
+            <Brain className="size-4" strokeWidth={2} />
+            {queue.length > 0 ? `${r.start} · ${queue.length}` : r.allDone}
+          </Button>
+          <ItemGrid items={items} onOpenItem={onOpenItem} />
+        </>
+      )}
+
+      {running && todayKey && (
+        <RevisionRunner items={items} queue={queue} todayKey={todayKey} onClose={() => setRunning(false)} />
+      )}
+    </div>
+  );
+}
+
+function RevStat({ value, label, tone }: { value: number; label: string; tone?: "warn" | "good" }) {
+  return (
+    <div className="rounded-xl border border-border bg-card p-2.5 text-center">
+      <p className={cn("text-lg font-semibold", tone === "warn" && "text-amber-600 dark:text-amber-400", tone === "good" && "text-emerald-600 dark:text-emerald-400")}>
+        {value}
+      </p>
+      <p className="mt-0.5 text-[10px] leading-tight text-muted-foreground">{label}</p>
+    </div>
+  );
+}
+
+function RevisionRunner({
+  items,
+  queue,
+  todayKey,
+  onClose,
+}: {
+  items: DentalItem[];
+  queue: string[];
+  todayKey: string;
+  onClose: () => void;
+}) {
+  const { dict } = useLanguage();
+  const r = dict.dental.revision;
+  const d = dict.dental;
+  const byId = new Map(items.map((i) => [i.id, i]));
+  // A local working queue so ratings advance without waiting on the live query.
+  const [pending, setPending] = useState<string[]>(queue);
+  const [revealed, setRevealed] = useState(false);
+  const [done, setDone] = useState(0);
+  const total = queue.length;
+
+  const currentId = pending[0];
+  const card = currentId ? byId.get(currentId) : undefined;
+
+  async function rate(rating: CardRating) {
+    if (!currentId) return;
+    await rateCard(currentId, rating, todayKey);
+    // "again" keeps the card for later in the session; others remove it.
+    setPending((p) => (rating === "again" ? [...p.slice(1), currentId] : p.slice(1)));
+    setRevealed(false);
+    if (rating !== "again") setDone((n) => n + 1);
+  }
+
+  const finished = !card;
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-0 sm:items-center sm:p-4" onClick={onClose}>
+      <div
+        className="flex h-[85vh] w-full max-w-lg flex-col rounded-t-2xl bg-card sm:h-auto sm:rounded-2xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center justify-between border-b border-border p-4">
+          <span className="text-sm font-medium text-muted-foreground">
+            {r.progress.replace("{done}", String(done)).replace("{total}", String(total))}
+          </span>
+          <button type="button" onClick={onClose} aria-label={d.cancel} className="rounded-md p-1 hover:bg-muted">
+            <X className="size-5" strokeWidth={2} />
+          </button>
+        </div>
+
+        {finished ? (
+          <div className="flex flex-1 flex-col items-center justify-center gap-3 p-8 text-center">
+            <RotateCcw className="size-8 text-emerald-500" strokeWidth={1.5} />
+            <p className="text-sm font-medium">{r.allDone}</p>
+            <Button onClick={onClose} variant="outline">{d.backToAcademy}</Button>
+          </div>
+        ) : (
+          <>
+            <div className="flex flex-1 flex-col gap-4 overflow-y-auto p-5">
+              <div>
+                <p className="text-xs font-semibold text-muted-foreground">{d.fields.question}</p>
+                <p className="mt-1 whitespace-pre-wrap text-lg font-medium">{card.fields.question || card.title || d.untitled}</p>
+              </div>
+              {card.files.filter((f) => isImage(f.mimeType)).map((f) => (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img key={f.id} src={f.dataUrl} alt={card.title} className="max-h-48 w-full rounded-lg object-contain" />
+              ))}
+              {revealed && (
+                <div className="border-t border-border pt-4">
+                  <p className="text-xs font-semibold text-muted-foreground">{d.fields.answer}</p>
+                  <p className="mt-1 whitespace-pre-wrap text-base">{card.fields.answer || "—"}</p>
+                </div>
+              )}
+            </div>
+
+            <div className="border-t border-border p-4">
+              {!revealed ? (
+                <Button onClick={() => setRevealed(true)} className="w-full">{r.showAnswer}</Button>
+              ) : (
+                <div className="grid grid-cols-4 gap-2">
+                  <button type="button" onClick={() => void rate("again")} className="rounded-lg border border-rose-300 py-2.5 text-xs font-medium text-rose-600 hover:bg-rose-50 dark:border-rose-900 dark:hover:bg-rose-950">{r.again}</button>
+                  <button type="button" onClick={() => void rate("hard")} className="rounded-lg border border-amber-300 py-2.5 text-xs font-medium text-amber-600 hover:bg-amber-50 dark:border-amber-900 dark:hover:bg-amber-950">{r.hard}</button>
+                  <button type="button" onClick={() => void rate("good")} className="rounded-lg border border-sky-300 py-2.5 text-xs font-medium text-sky-600 hover:bg-sky-50 dark:border-sky-900 dark:hover:bg-sky-950">{r.good}</button>
+                  <button type="button" onClick={() => void rate("easy")} className="rounded-lg border border-emerald-300 py-2.5 text-xs font-medium text-emerald-600 hover:bg-emerald-50 dark:border-emerald-900 dark:hover:bg-emerald-950">{r.easy}</button>
+                </div>
+              )}
+            </div>
+          </>
+        )}
+      </div>
+    </div>
+  );
 }
 
 function FavoritesList({ onOpenItem }: { onOpenItem: (i: DentalItem) => void }) {
@@ -514,6 +676,12 @@ function ItemEditor({ initial, onClose }: { initial: Draft; onClose: () => void 
                 ))}
               </select>
             </Field>
+          )}
+
+          {draft.section === "pharma" && (
+            <p className="rounded-lg border border-amber-300 bg-amber-50 p-2.5 text-[11px] leading-relaxed text-amber-800 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-300">
+              {d.pharmaNote}
+            </p>
           )}
 
           {cfg.fields.map((f) => (

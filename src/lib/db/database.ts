@@ -26,6 +26,7 @@ import type {
   ScheduleTemplate,
   ScheduleCategory,
   DentalItem,
+  DentalCardReview,
   AiChallenge,
   AiLetter,
   AiEnergyLog,
@@ -68,6 +69,7 @@ export class MaVieDatabase extends Dexie {
   scheduleTemplates!: Table<ScheduleTemplate, string>;
   scheduleCategories!: Table<ScheduleCategory, string>;
   dentalItems!: Table<DentalItem, string>;
+  dentalCardReviews!: Table<DentalCardReview, string>;
   aiChallenges!: Table<AiChallenge, string>;
   aiLetters!: Table<AiLetter, string>;
   aiEnergy!: Table<AiEnergyLog, string>;
@@ -333,6 +335,44 @@ export class MaVieDatabase extends Dexie {
       aiChallenges: "id, profileId, status, startDate, updatedAt",
       aiLetters: "id, profileId, deliveryDate, updatedAt",
       aiEnergy: "id, profileId, date, [profileId+date], updatedAt",
+    });
+
+    // v13 — Dental flashcard spaced-repetition state. Additive: ONLY the new
+    // `dentalCardReviews` store is introduced; every v12 store and its data are
+    // preserved. One review record per flashcard item, scoped by
+    // [profileId+itemId]; `due` drives the daily revision queue.
+    this.version(13).stores({
+      tasks: "id, date, done, order, category, updatedAt",
+      outbox: "id, entity, entityId, synced, createdAt",
+      habits: "id, order, archived, updatedAt",
+      habitEntries: "id, habitId, date, [habitId+date]",
+      goals: "id, status, order, deadline, updatedAt",
+      milestones: "id, goalId, order",
+      journal: "id, date, mood, updatedAt",
+      events: "id, module, type, createdAt",
+      focusSessions: "id, date, createdAt, taskId",
+      germanLessonProgress: "id, completed, updatedAt",
+      germanVocabProgress: "id, box, due, updatedAt",
+      germanImportedLessons: "id, bookId, unitId, updatedAt",
+      germanTestResults: "id, lessonId, kind, createdAt",
+      germanMistakes: "id, lessonId, resolved, updatedAt",
+      germanNotes: "id, scope, updatedAt",
+      germanLessonMaterials: "id, lessonId, profileId, createdAt, [lessonId+profileId]",
+      fitnessWorkouts: "id, profileId, date, [profileId+date], done, type",
+      fitnessExercises: "id, profileId, name",
+      fitnessMeasurements: "id, profileId, date, [profileId+date]",
+      fitnessRecords: "id, profileId, exerciseName, date",
+      fitnessPhotos: "id, profileId, date, createdAt, [profileId+date]",
+      fitnessCoreStatus: "id, profileId, [profileId+exerciseKey]",
+      fitnessCoreLogs: "id, profileId, exerciseKey, date, createdAt",
+      scheduleActivities: "id, profileId, date, [profileId+date], seriesId, status, categoryKey",
+      scheduleTemplates: "id, profileId",
+      scheduleCategories: "id, profileId",
+      dentalItems: "id, profileId, section, category, favorite, createdAt, updatedAt, openedAt, [profileId+section]",
+      aiChallenges: "id, profileId, status, startDate, updatedAt",
+      aiLetters: "id, profileId, deliveryDate, updatedAt",
+      aiEnergy: "id, profileId, date, [profileId+date], updatedAt",
+      dentalCardReviews: "id, profileId, itemId, due, [profileId+itemId], updatedAt",
     });
   }
 }
