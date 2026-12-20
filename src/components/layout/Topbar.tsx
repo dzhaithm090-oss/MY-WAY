@@ -46,7 +46,11 @@ export function Topbar({ onOpenMenu }: { onOpenMenu: () => void }) {
 
       <div className="ms-auto flex items-center gap-1 sm:gap-2">
         <SyncStatus />
-        <AchievementsChip />
+        {/* Streak chip and bell are secondary on phones — hidden to prevent the
+            bar overflowing on narrow screens (both remain on sm and up). */}
+        <span className="hidden sm:inline-flex">
+          <AchievementsChip />
+        </span>
         <LanguageToggle />
         <ThemeToggle />
         <Button
@@ -54,7 +58,7 @@ export function Topbar({ onOpenMenu }: { onOpenMenu: () => void }) {
           size="icon"
           aria-label={dict.common.notifications}
           title={dict.common.notifications}
-          className="relative"
+          className="relative hidden sm:inline-flex"
         >
           <Bell className="size-5" strokeWidth={1.75} />
           <span className="absolute end-2 top-2 size-2 rounded-full bg-accent ring-2 ring-background" />

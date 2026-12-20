@@ -49,7 +49,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       )}
 
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="flex min-w-0 flex-1 flex-col overflow-x-hidden">
         <Topbar onOpenMenu={() => setMobileOpen(true)} />
         <main className="flex-1 pb-[env(safe-area-inset-bottom)]">{children}</main>
       </div>

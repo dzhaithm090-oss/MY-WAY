@@ -10,6 +10,8 @@ import {
   NotebookPen,
   History,
   Timer,
+  Trophy,
+  Settings,
   type LucideIcon,
 } from "lucide-react";
 import type { Dictionary } from "@/i18n/dictionaries";
@@ -47,6 +49,23 @@ export const navItems: NavItem[] = [
 
 /** Everything except the home dashboard — used for quick-access tiles. */
 export const moduleNavItems = navItems.filter((item) => item.key !== "dashboard");
+
+/**
+ * Secondary destinations that are real pages but not "modules": reachable from
+ * the top bar on desktop, yet they must ALSO appear in the nav list so every
+ * page is reachable from the mobile menu (no hidden/unreachable routes). Their
+ * labels reuse existing dictionary titles (settings/achievements).
+ */
+export interface SecondaryNavItem {
+  key: "achievements" | "settings";
+  href: string;
+  icon: LucideIcon;
+}
+
+export const secondaryNavItems: SecondaryNavItem[] = [
+  { key: "achievements", href: "/achievements", icon: Trophy },
+  { key: "settings", href: "/settings", icon: Settings },
+];
 
 /** Maps a route segment to its module dictionary key (for placeholder pages). */
 export const moduleKeyByPath: Record<string, ModuleKey> = {
