@@ -73,6 +73,27 @@ export const ar = {
     copy: "نسخ",
     copied: "تم النسخ",
   },
+  notifications: {
+    title: "الإشعارات",
+    empty: "لا إشعارات جديدة الآن.",
+    settings: "إعدادات الإشعارات",
+    all: "تفعيل جميع الإشعارات",
+    sections: {
+      german: "أكاديمية الألمانية",
+      dentistry: "أكاديمية الأسنان",
+      goals: "الأهداف",
+      habits: "العادات",
+      journal: "اليوميات",
+      focus: "التركيز",
+      sleep: "النوم",
+      routines: "الروتين",
+    },
+    items: {
+      goalDue: "هدف «{title}» — باقٍ {days} يوم",
+      habitsPending: "{count} عادة بانتظارك اليوم",
+      cardsDue: "{count} بطاقة مراجعة مستحقّة في الأسنان",
+    },
+  },
   settings: {
     title: "الإعدادات",
     subtitle: "إدارة ملفك الشخصي وتفضيلاتك.",

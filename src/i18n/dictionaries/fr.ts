@@ -74,6 +74,27 @@ export const fr: Dictionary = {
     copy: "Copier",
     copied: "Copié",
   },
+  notifications: {
+    title: "Notifications",
+    empty: "Aucune notification pour l'instant.",
+    settings: "Paramètres des notifications",
+    all: "Activer toutes les notifications",
+    sections: {
+      german: "Académie d'allemand",
+      dentistry: "Académie dentaire",
+      goals: "Objectifs",
+      habits: "Habitudes",
+      journal: "Journal",
+      focus: "Focus",
+      sleep: "Sommeil",
+      routines: "Routines",
+    },
+    items: {
+      goalDue: "Objectif « {title} » — {days} j restants",
+      habitsPending: "{count} habitude(s) à valider aujourd'hui",
+      cardsDue: "{count} carte(s) à réviser en dentisterie",
+    },
+  },
   settings: {
     title: "Paramètres",
     subtitle: "Gérez votre profil et vos préférences.",

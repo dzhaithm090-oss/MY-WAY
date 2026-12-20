@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Menu, Search, Bell } from "lucide-react";
+import { Menu, Search } from "lucide-react";
 import { MyWayIcon } from "@/components/brand/Logo";
 import { ThemeToggle } from "./ThemeToggle";
 import { LanguageToggle } from "./LanguageToggle";
@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/Button";
 import { Avatar } from "@/components/ui/Avatar";
 import { AchievementsChip } from "@/components/achievements/AchievementsChip";
 import { SyncStatus } from "@/components/sync/SyncStatus";
+import { NotificationCenter } from "@/components/notifications/NotificationCenter";
 import { useLanguage } from "@/components/providers/LanguageProvider";
 import { useUserProfile } from "@/components/providers/UserProfileProvider";
 import { pageTitleKeyFromPath } from "@/lib/navigation";
@@ -67,16 +68,7 @@ export function Topbar({ onOpenMenu }: { onOpenMenu: () => void }) {
         </span>
         <LanguageToggle />
         <ThemeToggle />
-        <Button
-          variant="ghost"
-          size="icon"
-          aria-label={dict.common.notifications}
-          title={dict.common.notifications}
-          className="relative hidden sm:inline-flex"
-        >
-          <Bell className="size-5" strokeWidth={1.75} />
-          <span className="absolute end-2 top-2 size-2 rounded-full bg-accent ring-2 ring-background" />
-        </Button>
+        <NotificationCenter />
         <Link
           href="/settings"
           title={dict.settings.title}
