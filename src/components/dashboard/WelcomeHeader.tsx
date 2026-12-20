@@ -9,7 +9,7 @@ import { useNow, formatLongDate, greetingKey } from "@/lib/datetime";
 
 export function WelcomeHeader() {
   const { dict, locale } = useLanguage();
-  const { name } = useUserProfile();
+  const { name, role } = useUserProfile();
   const now = useNow();
 
   const greeting = now ? dict.greetings[greetingKey(now)] : "";
@@ -22,10 +22,10 @@ export function WelcomeHeader() {
         <div className="min-w-0">
           <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
             {greeting ? `${greeting}${comma} ` : ""}
-            <span className="text-accent-foreground">{name}</span>
+            {name}
           </h1>
           <p className="mt-1 text-sm font-medium text-muted-foreground">
-            {dict.user.role}
+            {role || dict.user.role}
           </p>
           <p className="mt-2 max-w-md text-sm text-muted-foreground">
             {dict.dashboard.welcomeSubtitle}

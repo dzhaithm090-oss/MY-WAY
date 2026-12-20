@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Check, LogOut, User } from "lucide-react";
+import { Check, GraduationCap, LogOut, User } from "lucide-react";
 import { Container } from "@/components/ui/Container";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
@@ -14,25 +14,38 @@ import { SyncStatus } from "@/components/sync/SyncStatus";
 
 export function SettingsView() {
   const t = useTranslation();
-  const { name, setName } = useUserProfile();
+  const { name, setName, role, setRole } = useUserProfile();
   const { configured, email, signOut, syncError } = useAuth();
 
+  // Shown role: the user's custom value, or the localized default when unset.
+  const currentRole = role || t.user.role;
+
   const [draft, setDraft] = useState(name);
+  const [roleDraft, setRoleDraft] = useState(currentRole);
   const [justSaved, setJustSaved] = useState(false);
 
-  // Keep the field in sync if the stored name loads/changes after mount,
-  // using React's "adjust state during render" pattern (no effect needed).
+  // Keep the fields in sync if the stored values load/change after mount (or the
+  // locale changes the default), using React's "adjust state during render"
+  // pattern (no effect needed).
   const [syncedName, setSyncedName] = useState(name);
   if (syncedName !== name) {
     setSyncedName(name);
     setDraft(name);
   }
+  const [syncedRole, setSyncedRole] = useState(currentRole);
+  if (syncedRole !== currentRole) {
+    setSyncedRole(currentRole);
+    setRoleDraft(currentRole);
+  }
 
-  const dirty = draft.trim() !== name && draft.trim().length > 0;
+  const nameDirty = draft.trim() !== name && draft.trim().length > 0;
+  const roleDirty = roleDraft.trim() !== currentRole && roleDraft.trim().length > 0;
+  const dirty = nameDirty || roleDirty;
 
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
-    setName(draft);
+    if (nameDirty) setName(draft);
+    if (roleDirty) setRole(roleDraft);
     setJustSaved(true);
     window.setTimeout(() => setJustSaved(false), 2000);
   };
@@ -57,7 +70,7 @@ export function SettingsView() {
           <div className="min-w-0">
             <p className="truncate font-medium">{name}</p>
             <p className="truncate text-sm text-muted-foreground">
-              {t.user.role}
+              {currentRole}
             </p>
           </div>
         </div>
@@ -81,13 +94,19 @@ export function SettingsView() {
           </div>
 
           <div className="space-y-1.5">
-            <label className="text-sm font-medium">{t.settings.roleLabel}</label>
-            <input
-              value={t.user.role}
-              readOnly
-              aria-readonly
-              className="h-11 w-full cursor-default rounded-lg border border-border bg-muted/50 px-3 text-sm text-muted-foreground outline-none"
-            />
+            <label htmlFor="profile-role" className="text-sm font-medium">
+              {t.settings.roleLabel}
+            </label>
+            <div className="relative">
+              <GraduationCap className="pointer-events-none absolute inset-y-0 start-3 my-auto size-4 text-muted-foreground" />
+              <input
+                id="profile-role"
+                value={roleDraft}
+                onChange={(e) => setRoleDraft(e.target.value)}
+                placeholder={t.user.role}
+                className="h-11 w-full rounded-lg border border-border bg-background ps-9 pe-3 text-sm outline-none transition-colors placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
+              />
+            </div>
           </div>
 
           <div className="flex items-center gap-3 pt-1">
