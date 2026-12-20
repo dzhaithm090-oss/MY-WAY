@@ -4,6 +4,7 @@ import {
   CalendarRange,
   GraduationCap,
   Stethoscope,
+  Sparkles,
   Flame,
   Target,
   Dumbbell,
@@ -35,6 +36,7 @@ export interface NavItem {
 // (planner), Deutsch, Dentistry, Fitness, Habits, Journal, Focus, History.
 export const navItems: NavItem[] = [
   { key: "dashboard", href: "/", icon: LayoutDashboard, ready: true },
+  { key: "ai", href: "/ai", icon: Sparkles, ready: true },
   { key: "goals", href: "/goals", icon: Target, ready: true },
   { key: "schedule", href: "/schedule", icon: CalendarClock, ready: true },
   { key: "planner", href: "/planner", icon: CalendarRange, ready: true },

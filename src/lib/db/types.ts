@@ -134,6 +134,9 @@ export type SyncEntity =
   | "scheduleTemplate"
   | "scheduleCategory"
   | "dentalItem"
+  | "aiChallenge"
+  | "aiLetter"
+  | "aiEnergy"
   | "event";
 
 export interface OutboxEntry {
@@ -560,4 +563,46 @@ export interface DentalItem {
   createdAt: string;
   updatedAt: string;
   openedAt?: string;
+}
+
+/* ------------------------------- MY WAY AI ------------------------------- */
+
+export type ChallengeStatus = "active" | "paused" | "completed" | "abandoned";
+
+/** A user-defined 30-day challenge; `done` holds the completed day keys. */
+export interface AiChallenge {
+  id: string;
+  profileId: string;
+  title: string;
+  objective?: string;
+  dailyActivity: string;
+  startDate: string; // YYYY-MM-DD
+  durationDays: number; // typically 30
+  status: ChallengeStatus;
+  done: string[]; // completed date keys (YYYY-MM-DD)
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** A letter to the user's future self, revealed on/after its delivery date. */
+export interface AiLetter {
+  id: string;
+  profileId: string;
+  title: string;
+  body: string;
+  deliveryDate: string; // YYYY-MM-DD
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type EnergyLevel = "low" | "medium" | "high";
+
+/** One energy reading per day (one record per [profileId+date]). */
+export interface AiEnergyLog {
+  id: string;
+  profileId: string;
+  date: string; // YYYY-MM-DD
+  level: EnergyLevel;
+  createdAt: string;
+  updatedAt: string;
 }
