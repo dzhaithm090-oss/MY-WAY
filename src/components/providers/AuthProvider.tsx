@@ -17,6 +17,7 @@ interface AuthContextValue {
   lastSyncedAt: number | null;
   signIn: (email: string, password: string) => Promise<{ error: string | null }>;
   changePassword: (currentPassword: string, newPassword: string) => Promise<{ error: string | null }>;
+  signOutOthers: () => Promise<{ error: string | null }>;
   signOut: () => Promise<void>;
   syncNow: () => void;
 }
@@ -191,6 +192,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     [session],
   );
 
+  // Revoke OTHER devices' sessions while keeping this one signed in. Supabase's
+  // `scope: "others"` does exactly this; the local session/token is untouched.
+  const signOutOthers = useCallback(async () => {
+    const supabase = getSupabase();
+    if (!supabase) return { error: "not-configured" };
+    const { error } = await supabase.auth.signOut({ scope: "others" });
+    return { error: error ? error.message : null };
+  }, []);
+
   const signOut = useCallback(async () => {
     const supabase = getSupabase();
     if (!supabase) return;
@@ -207,6 +217,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     lastSyncedAt,
     signIn,
     changePassword,
+    signOutOthers,
     signOut,
     syncNow: doSync,
   };
