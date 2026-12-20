@@ -84,6 +84,37 @@ export async function updateMaterialCaption(id: string, caption: string): Promis
   await enqueueMutation("germanMaterial", id, "update", record);
 }
 
+export interface ReplaceMaterialInput {
+  dataUrl: string;
+  mimeType: string;
+  fileName?: string;
+}
+
+/**
+ * Replace one image's file in place, keeping its id, lesson, profile, kind and
+ * caption. Validates the new file, then goes through the sync outbox as an
+ * `update`, so a corrected image replaces the wrong one on every device.
+ */
+export async function replaceMaterialImage(id: string, input: ReplaceMaterialInput): Promise<void> {
+  if (!(ALLOWED_IMAGE_TYPES as readonly string[]).includes(input.mimeType)) {
+    throw new MaterialTypeError();
+  }
+  if (input.dataUrl.length > MAX_MATERIAL_BYTES) {
+    throw new MaterialTooLargeError();
+  }
+  const existing = await db.germanLessonMaterials.get(id);
+  if (!existing) return;
+  const record: GermanLessonMaterial = {
+    ...existing,
+    dataUrl: input.dataUrl,
+    mimeType: input.mimeType,
+    fileName: input.fileName ?? existing.fileName,
+    updatedAt: nowIso(),
+  };
+  await db.germanLessonMaterials.put(record);
+  await enqueueMutation("germanMaterial", id, "update", record);
+}
+
 /** Remove one image. */
 export async function deleteMaterial(id: string): Promise<void> {
   await db.germanLessonMaterials.delete(id);

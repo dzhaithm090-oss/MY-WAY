@@ -28,6 +28,7 @@ import {
   Repeat,
   ImagePlus,
   Images,
+  RefreshCw,
   X,
 } from "lucide-react";
 import { Container } from "@/components/ui/Container";
@@ -44,6 +45,7 @@ import { saveTestResult, recordMistake, saveNote, deleteNote } from "@/lib/repos
 import {
   addMaterial,
   deleteMaterial,
+  replaceMaterialImage,
   MaterialTooLargeError,
   MaterialTypeError,
 } from "@/lib/repositories/germanMaterialsRepository";
@@ -1074,6 +1076,22 @@ function MaterialsPanel({ lessonId }: { lessonId: string }) {
     }
   }
 
+  async function handleReplace(id: string, files: FileList | null) {
+    const file = files?.[0];
+    if (!file) return;
+    setError(null);
+    setBusy(true);
+    try {
+      const dataUrl = await readAsDataUrl(file);
+      await replaceMaterialImage(id, { dataUrl, mimeType: file.type, fileName: file.name });
+    } catch (e) {
+      if (e instanceof MaterialTooLargeError) setError(lv.materialTooLarge);
+      else setError(lv.materialBadType);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <Card className="space-y-3 p-5">
       <h2 className="flex items-center gap-2 text-lg font-semibold">
@@ -1141,14 +1159,39 @@ function MaterialsPanel({ lessonId }: { lessonId: string }) {
               <span className="absolute left-1 top-1 rounded bg-background/80 px-1.5 py-0.5 text-[10px] font-medium text-foreground backdrop-blur">
                 {kindLabel[m.kind]}
               </span>
-              <button
-                type="button"
-                onClick={() => void deleteMaterial(m.id)}
-                aria-label={lv.deleteImage}
-                className="absolute right-1 top-1 rounded bg-background/80 p-1 text-muted-foreground opacity-0 backdrop-blur transition-opacity hover:text-rose-600 group-hover:opacity-100 dark:hover:text-rose-400"
-              >
-                <Trash2 className="size-3.5" strokeWidth={2} />
-              </button>
+              {/* Per-image actions. Always visible on touch devices; reveal on
+                  hover from `sm` up so the desktop gallery stays clean. */}
+              <div className="absolute right-1 top-1 flex flex-col gap-1 opacity-100 transition-opacity sm:opacity-0 sm:group-hover:opacity-100">
+                <label
+                  aria-label={lv.replaceImage}
+                  title={lv.replaceImage}
+                  className={cn(
+                    "inline-flex cursor-pointer rounded bg-background/80 p-1 text-muted-foreground backdrop-blur transition-colors hover:text-accent-foreground",
+                    busy && "pointer-events-none opacity-60",
+                  )}
+                >
+                  <input
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp,image/gif"
+                    className="hidden"
+                    disabled={busy}
+                    onChange={(e) => {
+                      void handleReplace(m.id, e.target.files);
+                      e.target.value = "";
+                    }}
+                  />
+                  <RefreshCw className="size-3.5" strokeWidth={2} />
+                </label>
+                <button
+                  type="button"
+                  onClick={() => void deleteMaterial(m.id)}
+                  aria-label={lv.deleteImage}
+                  title={lv.deleteImage}
+                  className="inline-flex rounded bg-background/80 p-1 text-muted-foreground backdrop-blur transition-colors hover:text-rose-600 dark:hover:text-rose-400"
+                >
+                  <Trash2 className="size-3.5" strokeWidth={2} />
+                </button>
+              </div>
               {m.caption && (
                 <span className="block truncate px-2 py-1 text-[11px] text-muted-foreground">{m.caption}</span>
               )}

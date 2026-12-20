@@ -426,6 +426,7 @@ export const fr: Dictionary = {
       addImage: "Ajouter une image",
       noMaterials: "Aucune image pour l'instant. Ajoutez votre premier support.",
       deleteImage: "Supprimer l'image",
+      replaceImage: "Remplacer l'image",
       captionPlaceholder: "Légende (facultatif)…",
       materialKindHandwritten: "Résumé manuscrit",
       materialKindBookPage: "Page du livre",

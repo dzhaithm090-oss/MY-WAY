@@ -425,6 +425,7 @@ export const ar = {
       addImage: "إضافة صورة",
       noMaterials: "لا صور بعد. أضف أوّل مادّة تعلّم لك.",
       deleteImage: "حذف الصورة",
+      replaceImage: "استبدال الصورة",
       captionPlaceholder: "تسمية توضيحية (اختياري)…",
       materialKindHandwritten: "ملخّص بخطّ اليد",
       materialKindBookPage: "صفحة من الكتاب",

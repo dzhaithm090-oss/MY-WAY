@@ -3,6 +3,7 @@ import { db } from "@/lib/db/database";
 import {
   addMaterial,
   deleteMaterial,
+  replaceMaterialImage,
   updateMaterialCaption,
   listMaterials,
   countMaterials,
@@ -12,6 +13,7 @@ import {
 } from "./germanMaterialsRepository";
 
 const PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA="; // tiny stub
+const JPG = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEAYABgAAD/2wBD"; // tiny stub
 const P = "profile-A";
 
 beforeEach(async () => {
@@ -94,6 +96,40 @@ describe("germanMaterialsRepository", () => {
     const out = (await db.outbox.toArray())[0];
     expect(out.entity).toBe("germanMaterial");
     expect(out.op).toBe("delete");
+  });
+
+  it("replaces an image in place, keeping id/caption/kind and enqueuing an update", async () => {
+    const rec = await addMaterial({
+      lessonId: "l1",
+      dataUrl: PNG,
+      mimeType: "image/png",
+      kind: "bookPage",
+      caption: "keep me",
+      profileId: P,
+    });
+    await db.outbox.clear();
+
+    await replaceMaterialImage(rec.id, { dataUrl: JPG, mimeType: "image/jpeg", fileName: "fixed.jpg" });
+
+    const after = await db.germanLessonMaterials.get(rec.id);
+    expect(after?.id).toBe(rec.id); // same record, not a new one
+    expect(after?.dataUrl).toBe(JPG); // new image
+    expect(after?.mimeType).toBe("image/jpeg");
+    expect(after?.caption).toBe("keep me"); // preserved
+    expect(after?.kind).toBe("bookPage"); // preserved
+    expect(await countMaterials("l1", P)).toBe(1); // no duplicate created
+
+    const out = (await db.outbox.toArray())[0];
+    expect(out.entity).toBe("germanMaterial");
+    expect(out.op).toBe("update");
+  });
+
+  it("rejects a replacement of an unsupported type and leaves the image intact", async () => {
+    const rec = await addMaterial({ lessonId: "l1", dataUrl: PNG, mimeType: "image/png", profileId: P });
+    await expect(
+      replaceMaterialImage(rec.id, { dataUrl: "data:application/pdf;base64,AAAA", mimeType: "application/pdf" }),
+    ).rejects.toBeInstanceOf(MaterialTypeError);
+    expect((await db.germanLessonMaterials.get(rec.id))?.dataUrl).toBe(PNG); // unchanged
   });
 
   it("updates a caption", async () => {
