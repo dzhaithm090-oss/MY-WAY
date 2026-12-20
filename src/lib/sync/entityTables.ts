@@ -44,6 +44,7 @@ export const ENTITY_BINDINGS: EntityBinding[] = [
   { entity: "scheduleActivity", table: t(() => db.scheduleActivities), stamp: "updatedAt" },
   { entity: "scheduleTemplate", table: t(() => db.scheduleTemplates), stamp: "updatedAt" },
   { entity: "scheduleCategory", table: t(() => db.scheduleCategories), stamp: "updatedAt" },
+  { entity: "dentalItem", table: t(() => db.dentalItems), stamp: "updatedAt" },
 ];
 /* eslint-enable @typescript-eslint/no-explicit-any */
 

@@ -25,6 +25,7 @@ import type {
   ScheduleActivity,
   ScheduleTemplate,
   ScheduleCategory,
+  DentalItem,
 } from "./types";
 import type { ImportedLessonRecord } from "@/lib/german/importSchema";
 
@@ -63,6 +64,7 @@ export class MaVieDatabase extends Dexie {
   scheduleActivities!: Table<ScheduleActivity, string>;
   scheduleTemplates!: Table<ScheduleTemplate, string>;
   scheduleCategories!: Table<ScheduleCategory, string>;
+  dentalItems!: Table<DentalItem, string>;
 
   constructor() {
     super("mavie");
@@ -249,6 +251,43 @@ export class MaVieDatabase extends Dexie {
       scheduleActivities: "id, profileId, date, [profileId+date], seriesId, status, categoryKey",
       scheduleTemplates: "id, profileId",
       scheduleCategories: "id, profileId",
+    });
+
+    // v11 — Dental Academy: one generic, section-tagged library store for all 13
+    // content types (lessons, videos, notes, cases, references, protocols,
+    // instruments, radiology, materials, mistakes, flashcards, treatment plans,
+    // gallery). Additive: ONLY the new `dentalItems` store is introduced; every
+    // v10 store and its data are preserved untouched. The [profileId+section]
+    // index scopes each library; `favorite` and `openedAt` power the Favorites
+    // and Continue-learning views.
+    this.version(11).stores({
+      tasks: "id, date, done, order, category, updatedAt",
+      outbox: "id, entity, entityId, synced, createdAt",
+      habits: "id, order, archived, updatedAt",
+      habitEntries: "id, habitId, date, [habitId+date]",
+      goals: "id, status, order, deadline, updatedAt",
+      milestones: "id, goalId, order",
+      journal: "id, date, mood, updatedAt",
+      events: "id, module, type, createdAt",
+      focusSessions: "id, date, createdAt, taskId",
+      germanLessonProgress: "id, completed, updatedAt",
+      germanVocabProgress: "id, box, due, updatedAt",
+      germanImportedLessons: "id, bookId, unitId, updatedAt",
+      germanTestResults: "id, lessonId, kind, createdAt",
+      germanMistakes: "id, lessonId, resolved, updatedAt",
+      germanNotes: "id, scope, updatedAt",
+      germanLessonMaterials: "id, lessonId, profileId, createdAt, [lessonId+profileId]",
+      fitnessWorkouts: "id, profileId, date, [profileId+date], done, type",
+      fitnessExercises: "id, profileId, name",
+      fitnessMeasurements: "id, profileId, date, [profileId+date]",
+      fitnessRecords: "id, profileId, exerciseName, date",
+      fitnessPhotos: "id, profileId, date, createdAt, [profileId+date]",
+      fitnessCoreStatus: "id, profileId, [profileId+exerciseKey]",
+      fitnessCoreLogs: "id, profileId, exerciseKey, date, createdAt",
+      scheduleActivities: "id, profileId, date, [profileId+date], seriesId, status, categoryKey",
+      scheduleTemplates: "id, profileId",
+      scheduleCategories: "id, profileId",
+      dentalItems: "id, profileId, section, category, favorite, createdAt, updatedAt, openedAt, [profileId+section]",
     });
   }
 }

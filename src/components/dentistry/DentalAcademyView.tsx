@@ -1,0 +1,651 @@
+"use client";
+
+import { useState } from "react";
+import {
+  Plus,
+  Search,
+  Star,
+  ArrowLeft,
+  Clock,
+  Sparkles,
+  Trash2,
+  RefreshCw,
+  X,
+  FileText,
+  ExternalLink,
+  Pencil,
+} from "lucide-react";
+import { Container } from "@/components/ui/Container";
+import { Badge } from "@/components/ui/Badge";
+import { Button } from "@/components/ui/Button";
+import { useLanguage } from "@/components/providers/LanguageProvider";
+import { useAssistantContext } from "@/components/providers/AssistantProvider";
+import {
+  useDentalItems,
+  useDentalFavorites,
+  useDentalSearch,
+  useDentalRecent,
+  useDentalContinue,
+  useDentalCounts,
+} from "@/hooks/useDental";
+import {
+  addItem,
+  updateItem,
+  deleteItem,
+  toggleFavorite,
+  touchItem,
+  readDentalFile,
+  FileTooLargeError,
+  FileTypeError,
+} from "@/lib/repositories/dentalRepository";
+import { DENTAL_SECTIONS, DENTAL_CATEGORIES, sectionConfig } from "@/lib/dental/config";
+import type { DentalCategory, DentalFile, DentalItem, DentalSection } from "@/lib/db/types";
+import { cn } from "@/lib/utils";
+
+type View =
+  | { type: "home" }
+  | { type: "section"; section: DentalSection }
+  | { type: "favorites" }
+  | { type: "search" };
+
+interface Draft {
+  id?: string;
+  section: DentalSection;
+  title: string;
+  category: DentalCategory | "";
+  fields: Record<string, string>;
+  files: DentalFile[];
+  links: string[];
+  favorite: boolean;
+}
+
+const isImage = (mime: string) => mime.startsWith("image/");
+
+function draftFromItem(item: DentalItem): Draft {
+  return {
+    id: item.id,
+    section: item.section,
+    title: item.title,
+    category: item.category ?? "",
+    fields: { ...item.fields },
+    files: [...item.files],
+    links: item.links.length ? [...item.links] : [],
+    favorite: item.favorite,
+  };
+}
+
+function emptyDraft(section: DentalSection): Draft {
+  return { section, title: "", category: "", fields: {}, files: [], links: [], favorite: false };
+}
+
+export function DentalAcademyView() {
+  const { dict } = useLanguage();
+  const d = dict.dental;
+  const [view, setView] = useState<View>({ type: "home" });
+  const [query, setQuery] = useState("");
+  const [editor, setEditor] = useState<Draft | null>(null);
+
+  useAssistantContext({ module: "dentistry", data: { view: view.type } });
+
+  const counts = useDentalCounts();
+
+  async function openItem(item: DentalItem) {
+    await touchItem(item.id);
+    setEditor(draftFromItem(item));
+  }
+
+  return (
+    <Container className="max-w-5xl space-y-6 py-6">
+      {/* Header */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2">
+          {view.type !== "home" && (
+            <button
+              type="button"
+              onClick={() => setView({ type: "home" })}
+              aria-label={d.backToAcademy}
+              className="inline-flex size-9 items-center justify-center rounded-lg border border-border text-muted-foreground hover:bg-muted hover:text-foreground"
+            >
+              <ArrowLeft className="size-4 rtl:-scale-x-100" strokeWidth={2} />
+            </button>
+          )}
+          <div>
+            <h1 className="text-2xl font-semibold tracking-tight">
+              {view.type === "section"
+                ? d.sections[view.section]
+                : view.type === "favorites"
+                  ? d.sections.favorites
+                  : view.type === "search"
+                    ? d.smartSearch
+                    : d.title}
+            </h1>
+            {view.type === "home" && <p className="mt-1 text-sm text-muted-foreground">{d.subtitle}</p>}
+          </div>
+        </div>
+        <Button
+          onClick={() =>
+            setEditor(emptyDraft(view.type === "section" ? view.section : "lessons"))
+          }
+          className="gap-1.5"
+        >
+          <Plus className="size-4" strokeWidth={2.2} />
+          {d.addButton}
+        </Button>
+      </div>
+
+      {/* Search bar — always available */}
+      <div className="relative">
+        <Search className="pointer-events-none absolute inset-y-0 start-3 my-auto size-4 text-muted-foreground" />
+        <input
+          value={query}
+          onChange={(e) => {
+            setQuery(e.target.value);
+            setView(e.target.value.trim() ? { type: "search" } : { type: "home" });
+          }}
+          placeholder={d.searchPlaceholder}
+          className="h-11 w-full rounded-xl border border-border bg-background ps-9 pe-3 text-sm outline-none transition-colors placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
+        />
+      </div>
+
+      {view.type === "home" && <HomeView counts={counts} onOpenSection={(s) => setView(s)} onOpenItem={openItem} />}
+      {view.type === "search" && <SearchResults query={query} onOpenItem={openItem} />}
+      {view.type === "favorites" && <FavoritesList onOpenItem={openItem} />}
+      {view.type === "section" && <SectionList section={view.section} onOpenItem={openItem} />}
+
+      {editor && <ItemEditor initial={editor} onClose={() => setEditor(null)} />}
+    </Container>
+  );
+}
+
+/* ------------------------------- Home ---------------------------------- */
+
+function HomeView({
+  counts,
+  onOpenSection,
+  onOpenItem,
+}: {
+  counts: Record<string, number> | undefined;
+  onOpenSection: (v: View) => void;
+  onOpenItem: (item: DentalItem) => void;
+}) {
+  const { dict } = useLanguage();
+  const d = dict.dental;
+  const cont = useDentalContinue(3);
+  const recent = useDentalRecent(6);
+
+  return (
+    <div className="space-y-6">
+      {/* Continue learning */}
+      {cont && cont.length > 0 && (
+        <section className="space-y-2">
+          <h2 className="flex items-center gap-2 text-sm font-semibold text-muted-foreground">
+            <Clock className="size-4" strokeWidth={2} /> {d.continueLearning}
+          </h2>
+          <div className="grid gap-2 sm:grid-cols-3">
+            {cont.map((it) => (
+              <CompactItem key={it.id} item={it} onOpen={onOpenItem} />
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* Recently added */}
+      {recent && recent.length > 0 && (
+        <section className="space-y-2">
+          <h2 className="flex items-center gap-2 text-sm font-semibold text-muted-foreground">
+            <Sparkles className="size-4" strokeWidth={2} /> {d.recentlyAdded}
+          </h2>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {recent.map((it) => (
+              <CompactItem key={it.id} item={it} showSection onOpen={onOpenItem} />
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* Section grid */}
+      <section className="space-y-2">
+        <h2 className="text-sm font-semibold text-muted-foreground">{d.sectionsHeading}</h2>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+          {DENTAL_SECTIONS.map((s) => {
+            const Icon = s.icon;
+            return (
+              <button
+                key={s.key}
+                type="button"
+                onClick={() => onOpenSection({ type: "section", section: s.key })}
+                className="group flex flex-col items-start gap-2 rounded-xl border border-border bg-card p-4 text-start transition-colors hover:border-accent hover:bg-accent/5"
+              >
+                <span className="flex size-10 items-center justify-center rounded-lg bg-accent/10 text-accent-foreground">
+                  <Icon className="size-5" strokeWidth={1.75} />
+                </span>
+                <span className="text-sm font-medium leading-tight">{d.sections[s.key]}</span>
+                <span className="text-xs text-muted-foreground">{counts?.[s.key] ?? 0}</span>
+              </button>
+            );
+          })}
+          {/* Favorites card */}
+          <button
+            type="button"
+            onClick={() => onOpenSection({ type: "favorites" })}
+            className="group flex flex-col items-start gap-2 rounded-xl border border-border bg-card p-4 text-start transition-colors hover:border-amber-400 hover:bg-amber-400/5"
+          >
+            <span className="flex size-10 items-center justify-center rounded-lg bg-amber-400/15 text-amber-500">
+              <Star className="size-5" strokeWidth={1.75} />
+            </span>
+            <span className="text-sm font-medium leading-tight">{d.sections.favorites}</span>
+            <span className="text-xs text-muted-foreground">{counts?.favorites ?? 0}</span>
+          </button>
+        </div>
+      </section>
+    </div>
+  );
+}
+
+/* ----------------------------- Item lists ------------------------------ */
+
+function SectionList({ section, onOpenItem }: { section: DentalSection; onOpenItem: (i: DentalItem) => void }) {
+  const items = useDentalItems(section);
+  return <ItemGrid items={items} onOpenItem={onOpenItem} />;
+}
+
+function FavoritesList({ onOpenItem }: { onOpenItem: (i: DentalItem) => void }) {
+  const items = useDentalFavorites();
+  return <ItemGrid items={items} showSection onOpenItem={onOpenItem} />;
+}
+
+function SearchResults({ query, onOpenItem }: { query: string; onOpenItem: (i: DentalItem) => void }) {
+  const items = useDentalSearch(query);
+  return <ItemGrid items={items} showSection onOpenItem={onOpenItem} />;
+}
+
+function ItemGrid({
+  items,
+  showSection,
+  onOpenItem,
+}: {
+  items: DentalItem[] | undefined;
+  showSection?: boolean;
+  onOpenItem: (i: DentalItem) => void;
+}) {
+  const { dict } = useLanguage();
+  const d = dict.dental;
+  if (!items) return <p className="py-8 text-center text-sm text-muted-foreground">…</p>;
+  if (items.length === 0) return <p className="py-10 text-center text-sm text-muted-foreground">{d.empty}</p>;
+  return (
+    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      {items.map((it) => (
+        <ItemCard key={it.id} item={it} showSection={showSection} onOpen={onOpenItem} />
+      ))}
+    </div>
+  );
+}
+
+function CompactItem({
+  item,
+  showSection,
+  onOpen,
+}: {
+  item: DentalItem;
+  showSection?: boolean;
+  onOpen: (i: DentalItem) => void;
+}) {
+  const { dict } = useLanguage();
+  const d = dict.dental;
+  return (
+    <button
+      type="button"
+      onClick={() => onOpen(item)}
+      className="flex w-full items-center gap-3 rounded-lg border border-border bg-card p-3 text-start transition-colors hover:bg-muted"
+    >
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-sm font-medium">{item.title || d.untitled}</span>
+        {showSection && <span className="block text-xs text-muted-foreground">{d.sections[item.section]}</span>}
+      </span>
+    </button>
+  );
+}
+
+function ItemCard({
+  item,
+  showSection,
+  onOpen,
+}: {
+  item: DentalItem;
+  showSection?: boolean;
+  onOpen: (i: DentalItem) => void;
+}) {
+  const { dict } = useLanguage();
+  const d = dict.dental;
+  const cfg = sectionConfig(item.section);
+  const firstImage = item.files.find((f) => isImage(f.mimeType));
+  const snippet = Object.values(item.fields).find((v) => v.trim()) ?? "";
+
+  return (
+    <div className="group relative flex flex-col overflow-hidden rounded-xl border border-border bg-card">
+      <button type="button" onClick={() => onOpen(item)} className="flex flex-1 flex-col text-start">
+        {firstImage && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={firstImage.dataUrl} alt={item.title} className="h-28 w-full object-cover" />
+        )}
+        <div className="flex flex-1 flex-col gap-1.5 p-3">
+          <div className="flex items-start justify-between gap-2">
+            <span className="line-clamp-2 text-sm font-medium">{item.title || d.untitled}</span>
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {showSection && <Badge variant="outline" className="text-[10px]">{d.sections[item.section]}</Badge>}
+            {item.category && (
+              <Badge className="bg-accent/10 text-[10px] text-accent-foreground">{d.categories[item.category]}</Badge>
+            )}
+          </div>
+          {snippet && <p className="line-clamp-2 text-xs text-muted-foreground">{snippet}</p>}
+          <div className="mt-auto flex items-center gap-3 pt-1 text-[11px] text-muted-foreground">
+            {cfg.hasFiles && item.files.length > 0 && (
+              <span className="inline-flex items-center gap-1">
+                <FileText className="size-3" strokeWidth={2} /> {item.files.length}
+              </span>
+            )}
+            {item.links.length > 0 && (
+              <span className="inline-flex items-center gap-1">
+                <ExternalLink className="size-3" strokeWidth={2} /> {item.links.length}
+              </span>
+            )}
+          </div>
+        </div>
+      </button>
+      <button
+        type="button"
+        onClick={() => void toggleFavorite(item.id)}
+        aria-label={item.favorite ? d.unfavorite : d.favorite}
+        title={item.favorite ? d.unfavorite : d.favorite}
+        className="absolute end-1.5 top-1.5 rounded-full bg-background/80 p-1.5 backdrop-blur transition-colors"
+      >
+        <Star
+          className={cn("size-4", item.favorite ? "fill-amber-400 text-amber-400" : "text-muted-foreground")}
+          strokeWidth={2}
+        />
+      </button>
+    </div>
+  );
+}
+
+/* ------------------------------- Editor -------------------------------- */
+
+function ItemEditor({ initial, onClose }: { initial: Draft; onClose: () => void }) {
+  const { dict } = useLanguage();
+  const d = dict.dental;
+  const [draft, setDraft] = useState<Draft>(initial);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const cfg = sectionConfig(draft.section);
+
+  const set = <K extends keyof Draft>(key: K, value: Draft[K]) => setDraft((p) => ({ ...p, [key]: value }));
+  const setField = (k: string, v: string) => setDraft((p) => ({ ...p, fields: { ...p.fields, [k]: v } }));
+
+  const accept = cfg.imagesOnly
+    ? "image/png,image/jpeg,image/webp,image/gif"
+    : "image/png,image/jpeg,image/webp,image/gif,application/pdf,.doc,.docx,.ppt,.pptx,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.presentationml.presentation";
+
+  async function addFiles(list: FileList | null) {
+    if (!list || list.length === 0) return;
+    setError(null);
+    setBusy(true);
+    try {
+      const next: DentalFile[] = [];
+      for (const file of Array.from(list)) {
+        try {
+          next.push(await readDentalFile(file, cfg.imagesOnly));
+        } catch (e) {
+          setError(e instanceof FileTooLargeError ? d.fileTooLarge : e instanceof FileTypeError ? d.fileBadType : d.fileBadType);
+        }
+      }
+      if (next.length) setDraft((p) => ({ ...p, files: [...p.files, ...next] }));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function replaceFile(id: string, list: FileList | null) {
+    const file = list?.[0];
+    if (!file) return;
+    setError(null);
+    setBusy(true);
+    try {
+      const rec = await readDentalFile(file, cfg.imagesOnly);
+      setDraft((p) => ({ ...p, files: p.files.map((f) => (f.id === id ? { ...rec, id } : f)) }));
+    } catch (e) {
+      setError(e instanceof FileTooLargeError ? d.fileTooLarge : d.fileBadType);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const removeFile = (id: string) => setDraft((p) => ({ ...p, files: p.files.filter((f) => f.id !== id) }));
+  const setLink = (i: number, v: string) => setDraft((p) => ({ ...p, links: p.links.map((l, idx) => (idx === i ? v : l)) }));
+  const addLink = () => setDraft((p) => ({ ...p, links: [...p.links, ""] }));
+  const removeLink = (i: number) => setDraft((p) => ({ ...p, links: p.links.filter((_, idx) => idx !== i) }));
+
+  async function save() {
+    if (!draft.title.trim()) {
+      setError(d.requiredTitle);
+      return;
+    }
+    setBusy(true);
+    try {
+      const payload = {
+        section: draft.section,
+        title: draft.title,
+        category: draft.category || undefined,
+        fields: draft.fields,
+        files: draft.files,
+        links: draft.links,
+        favorite: draft.favorite,
+      };
+      if (draft.id) await updateItem(draft.id, payload);
+      else await addItem(payload);
+      onClose();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function remove() {
+    if (!draft.id) return;
+    if (typeof window !== "undefined" && !window.confirm(d.deleteConfirm)) return;
+    setBusy(true);
+    try {
+      await deleteItem(draft.id);
+      onClose();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-0 sm:items-center sm:p-4" role="dialog" aria-modal="true">
+      <div className="flex max-h-[92vh] w-full max-w-lg flex-col overflow-hidden rounded-t-2xl bg-card shadow-2xl sm:rounded-2xl">
+        <div className="flex items-center justify-between border-b border-border p-4">
+          <h2 className="text-base font-semibold">{draft.id ? d.editTitle : d.newTitle}</h2>
+          <button type="button" onClick={onClose} aria-label={d.cancel} className="text-muted-foreground hover:text-foreground">
+            <X className="size-5" strokeWidth={2} />
+          </button>
+        </div>
+
+        <div className="flex-1 space-y-4 overflow-y-auto p-4">
+          {/* Section (for new items created from the global +Add) */}
+          {!draft.id && (
+            <Field label={d.fieldSection}>
+              <select
+                value={draft.section}
+                onChange={(e) => set("section", e.target.value as DentalSection)}
+                className={inputCls}
+              >
+                {DENTAL_SECTIONS.map((s) => (
+                  <option key={s.key} value={s.key}>
+                    {d.sections[s.key]}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          )}
+
+          <Field label={d.fieldTitle}>
+            <input
+              value={draft.title}
+              onChange={(e) => set("title", e.target.value)}
+              placeholder={d.titlePlaceholder}
+              className={inputCls}
+              autoFocus
+            />
+          </Field>
+
+          {cfg.hasCategory && (
+            <Field label={d.fieldCategory}>
+              <select value={draft.category} onChange={(e) => set("category", e.target.value as DentalCategory | "")} className={inputCls}>
+                <option value="">{d.categoryNone}</option>
+                {DENTAL_CATEGORIES.map((c) => (
+                  <option key={c} value={c}>
+                    {d.categories[c]}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          )}
+
+          {cfg.fields.map((f) => (
+            <Field key={f.key} label={d.fields[f.key as keyof typeof d.fields]}>
+              {f.multiline ? (
+                <textarea
+                  value={draft.fields[f.key] ?? ""}
+                  onChange={(e) => setField(f.key, e.target.value)}
+                  rows={3}
+                  className={cn(inputCls, "min-h-[72px] resize-y py-2")}
+                />
+              ) : (
+                <input value={draft.fields[f.key] ?? ""} onChange={(e) => setField(f.key, e.target.value)} className={inputCls} />
+              )}
+            </Field>
+          ))}
+
+          {/* Links */}
+          {cfg.hasLinks && (
+            <Field label={d.linksLabel}>
+              <div className="space-y-2">
+                {draft.links.map((l, i) => (
+                  <div key={i} className="flex gap-2">
+                    <input
+                      value={l}
+                      onChange={(e) => setLink(i, e.target.value)}
+                      placeholder={d.linkPlaceholder}
+                      inputMode="url"
+                      className={inputCls}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => removeLink(i)}
+                      aria-label={d.removeFile}
+                      className="shrink-0 rounded-lg border border-border px-2 text-muted-foreground hover:text-rose-600"
+                    >
+                      <Trash2 className="size-4" strokeWidth={2} />
+                    </button>
+                  </div>
+                ))}
+                <button type="button" onClick={addLink} className="text-xs font-medium text-accent-foreground hover:underline">
+                  + {d.addLink}
+                </button>
+              </div>
+            </Field>
+          )}
+
+          {/* Files */}
+          {cfg.hasFiles && (
+            <Field label={d.filesLabel}>
+              <div className="space-y-2">
+                {draft.files.length > 0 && (
+                  <ul className="grid grid-cols-3 gap-2">
+                    {draft.files.map((f) => (
+                      <li key={f.id} className="group relative overflow-hidden rounded-lg border border-border bg-muted">
+                        {isImage(f.mimeType) ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img src={f.dataUrl} alt={f.name} className="aspect-square w-full object-cover" />
+                        ) : (
+                          <a
+                            href={f.dataUrl}
+                            download={f.name}
+                            className="flex aspect-square flex-col items-center justify-center gap-1 p-2 text-center"
+                          >
+                            <FileText className="size-6 text-muted-foreground" strokeWidth={1.5} />
+                            <span className="line-clamp-2 break-all text-[10px] text-muted-foreground">{f.name}</span>
+                          </a>
+                        )}
+                        <div className="absolute end-1 top-1 flex flex-col gap-1 opacity-100 transition-opacity sm:opacity-0 sm:group-hover:opacity-100">
+                          <label aria-label={d.replace} title={d.replace} className="inline-flex cursor-pointer rounded bg-background/85 p-1 text-muted-foreground backdrop-blur hover:text-accent-foreground">
+                            <input type="file" accept={accept} className="hidden" disabled={busy} onChange={(e) => { void replaceFile(f.id, e.target.files); e.target.value = ""; }} />
+                            <RefreshCw className="size-3.5" strokeWidth={2} />
+                          </label>
+                          <button type="button" onClick={() => removeFile(f.id)} aria-label={d.removeFile} title={d.removeFile} className="inline-flex rounded bg-background/85 p-1 text-muted-foreground backdrop-blur hover:text-rose-600">
+                            <Trash2 className="size-3.5" strokeWidth={2} />
+                          </button>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                <label className={cn("inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-border px-3 py-2 text-sm font-medium hover:bg-muted", busy && "pointer-events-none opacity-60")}>
+                  <input type="file" accept={accept} multiple className="hidden" disabled={busy} onChange={(e) => { void addFiles(e.target.files); e.target.value = ""; }} />
+                  <Plus className="size-4" strokeWidth={2} />
+                  {d.addFile}
+                </label>
+                <p className="text-[11px] text-muted-foreground">{d.localNote}</p>
+              </div>
+            </Field>
+          )}
+
+          {/* Favorite */}
+          <button
+            type="button"
+            onClick={() => set("favorite", !draft.favorite)}
+            className="inline-flex items-center gap-2 text-sm font-medium"
+          >
+            <Star className={cn("size-5", draft.favorite ? "fill-amber-400 text-amber-400" : "text-muted-foreground")} strokeWidth={2} />
+            {draft.favorite ? d.unfavorite : d.favorite}
+          </button>
+
+          {error && (
+            <p className="rounded-lg border border-rose-500/40 bg-rose-500/10 p-2 text-xs text-rose-700 dark:text-rose-300">{error}</p>
+          )}
+        </div>
+
+        <div className="flex items-center justify-between gap-2 border-t border-border p-4">
+          {draft.id ? (
+            <Button variant="outline" onClick={() => void remove()} disabled={busy} className="gap-1.5 text-rose-600 dark:text-rose-400">
+              <Trash2 className="size-4" strokeWidth={2} /> {d.deleteItem}
+            </Button>
+          ) : (
+            <span />
+          )}
+          <div className="flex gap-2">
+            <Button variant="outline" onClick={onClose} disabled={busy}>
+              {d.cancel}
+            </Button>
+            <Button onClick={() => void save()} disabled={busy} className="gap-1.5">
+              <Pencil className="size-4" strokeWidth={2} /> {d.save}
+            </Button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+const inputCls =
+  "h-11 w-full rounded-lg border border-border bg-background px-3 text-sm outline-none transition-colors placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring";
+
+function Field({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <label className="block space-y-1.5">
+      <span className="text-sm font-medium">{label}</span>
+      {children}
+    </label>
+  );
+}

@@ -1,5 +1,5 @@
-import { ModulePlaceholder } from "@/components/modules/ModulePlaceholder";
+import { DentalAcademyView } from "@/components/dentistry/DentalAcademyView";
 
 export default function DentistryPage() {
-  return <ModulePlaceholder moduleKey="dentistry" />;
+  return <DentalAcademyView />;
 }

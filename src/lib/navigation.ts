@@ -39,7 +39,7 @@ export const navItems: NavItem[] = [
   { key: "schedule", href: "/schedule", icon: CalendarClock, ready: true },
   { key: "planner", href: "/planner", icon: CalendarRange, ready: true },
   { key: "german", href: "/german", icon: GraduationCap, ready: true },
-  { key: "dentistry", href: "/dentistry", icon: Stethoscope, ready: false },
+  { key: "dentistry", href: "/dentistry", icon: Stethoscope, ready: true },
   { key: "fitness", href: "/fitness", icon: Dumbbell, ready: true },
   { key: "habits", href: "/habits", icon: Flame, ready: true },
   { key: "journal", href: "/journal", icon: NotebookPen, ready: true },

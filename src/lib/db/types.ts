@@ -133,6 +133,7 @@ export type SyncEntity =
   | "scheduleActivity"
   | "scheduleTemplate"
   | "scheduleCategory"
+  | "dentalItem"
   | "event";
 
 export interface OutboxEntry {
@@ -496,4 +497,67 @@ export interface ScheduleCategory {
   color: string; // hex
   createdAt: string;
   updatedAt: string;
+}
+
+/* ------------------------------ Dental Academy ------------------------------ */
+
+/** The 13 content libraries of the Dental Academy (Favorites is a view, not a store). */
+export type DentalSection =
+  | "lessons"
+  | "videos"
+  | "notes"
+  | "cases"
+  | "references"
+  | "protocols"
+  | "instruments"
+  | "radiology"
+  | "materials"
+  | "mistakes"
+  | "flashcards"
+  | "treatment"
+  | "gallery";
+
+/** Dental specialty taxonomy (stable keys; labels live in the dictionaries). */
+export type DentalCategory =
+  | "endodontie"
+  | "prothese-fixe"
+  | "prothese-amovible"
+  | "dentisterie-conservatrice"
+  | "parodontologie"
+  | "implantologie"
+  | "chirurgie-orale"
+  | "orthodontie"
+  | "pedodontie"
+  | "pathologie-buccale"
+  | "occlusodontie"
+  | "imagerie-radiologie";
+
+/** One attached file or image, stored inline as a data URL (like fitness photos). */
+export interface DentalFile {
+  id: string;
+  name: string;
+  mimeType: string;
+  dataUrl: string;
+  size: number;
+}
+
+/**
+ * One item in any Dental Academy library. A single generic store keyed by
+ * `section` keeps the whole feature additive and sync-friendly: section-specific
+ * text lives in `fields`, attachments in `files`, external resources in `links`.
+ * `openedAt` powers "Continue learning"; `favorite` powers the Favorites view.
+ */
+export interface DentalItem {
+  id: string;
+  profileId: string;
+  section: DentalSection;
+  title: string;
+  category?: DentalCategory;
+  fields: Record<string, string>;
+  files: DentalFile[];
+  links: string[];
+  favorite: boolean;
+  createdAt: string;
+  updatedAt: string;
+  openedAt?: string;
 }
