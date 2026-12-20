@@ -38,7 +38,7 @@ export function SplashScreen() {
     <div
       aria-hidden
       data-phase={phase}
-      className="myway-splash fixed inset-0 z-[100] flex flex-col items-center justify-center gap-5 bg-background"
+      className="myway-splash pointer-events-none fixed inset-0 z-[100] flex flex-col items-center justify-center gap-5 bg-background"
     >
       <style>{splashCss}</style>
       <MyWayIcon className="myway-splash-mark size-20 shadow-lg shadow-primary/20" />
