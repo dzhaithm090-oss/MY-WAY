@@ -68,6 +68,61 @@ const fmtDur = (min: number) => {
   return h ? `${h}h${m ? m : ""}` : `${m}min`;
 };
 
+/* --------------------- proportional timeline model -------------------- */
+const TL_START = 5; // 05:00
+const TL_END = 24; // 24:00
+const PX_PER_MIN = 1; // 1px per minute → readable, proportional heights
+const DAY_MIN = (TL_END - TL_START) * 60;
+const pad2 = (n: number) => String(n).padStart(2, "0");
+
+interface Placed {
+  a: ScheduleActivity;
+  s: number;
+  e: number;
+  lane: number;
+  cols: number;
+}
+
+/** Position by start time, size by duration, and split overlapping blocks into
+ *  side-by-side lanes (per connected overlap cluster). */
+function layoutDay(items: ScheduleActivity[]): Placed[] {
+  const evs: Placed[] = items
+    .map((a) => {
+      const s = repo.minutesOf(a.start);
+      const e = a.end ? Math.max(repo.minutesOf(a.end), s + 15) : s + 30;
+      return { a, s, e, lane: 0, cols: 1 };
+    })
+    .sort((x, y) => x.s - y.s || x.e - y.e);
+
+  const out: Placed[] = [];
+  let cluster: Placed[] = [];
+  let clusterEnd = -1;
+  const flush = () => {
+    const laneEnds: number[] = [];
+    for (const ev of cluster) {
+      let l = laneEnds.findIndex((end) => end <= ev.s);
+      if (l === -1) {
+        l = laneEnds.length;
+        laneEnds.push(ev.e);
+      } else laneEnds[l] = ev.e;
+      ev.lane = l;
+    }
+    for (const ev of cluster) ev.cols = laneEnds.length;
+    out.push(...cluster);
+    cluster = [];
+  };
+  for (const ev of evs) {
+    if (cluster.length && ev.s >= clusterEnd) {
+      flush();
+      clusterEnd = -1;
+    }
+    cluster.push(ev);
+    clusterEnd = Math.max(clusterEnd, ev.e);
+  }
+  if (cluster.length) flush();
+  return out;
+}
+
 type View = "day" | "week" | "templates";
 
 /* =============================== View ================================= */
@@ -339,6 +394,54 @@ function ActivityCard({
   );
 }
 
+function TimelineBlock({ p, t, lang, onEdit }: { p: Placed; t: T; lang: SchedLang; onEdit: (a: ScheduleActivity) => void }) {
+  const { a } = p;
+  const accent = a.color || categoryColor(a.categoryKey, undefined) || "#9ca3af";
+  const done = a.status === "completed";
+  const GUTTER = "3.25rem";
+  return (
+    <div
+      className={cn("absolute z-10 overflow-hidden rounded-md border border-border bg-card px-1.5 py-1 shadow-sm", STATUS_STYLE[a.status])}
+      style={{
+        top: (p.s - TL_START * 60) * PX_PER_MIN,
+        height: Math.max((p.e - p.s) * PX_PER_MIN, 24) - 2,
+        insetInlineStart: `calc(${GUTTER} + (100% - ${GUTTER}) * ${p.lane} / ${p.cols})`,
+        width: `calc((100% - ${GUTTER}) / ${p.cols} - 4px)`,
+        borderInlineStartWidth: 3,
+        borderInlineStartColor: accent,
+      }}
+    >
+      <div className="flex items-start gap-1">
+        <button onClick={() => repo.setStatus(a.id, done ? "planned" : "completed")} className="mt-px shrink-0" title={t(S.completedStatus)}>
+          {done ? <CheckCircle2 className="size-3.5 text-emerald-600" /> : <Circle className="size-3.5 text-muted-foreground" />}
+        </button>
+        <button onClick={() => onEdit(a)} className="min-w-0 flex-1 text-start" title={t(S.edit)}>
+          <span className={cn("block truncate text-xs font-medium leading-tight", STATUS_STYLE[a.status])}>{a.title}</span>
+          <span className="block truncate text-[10px] tabular-nums text-muted-foreground">
+            {a.start}
+            {a.end ? `–${a.end}` : ""}
+            {repo.durationMin(a) ? ` · ${fmtDur(repo.durationMin(a))}` : ""} · {categoryLabel(a.categoryKey, lang)}
+          </span>
+        </button>
+        <div className="flex shrink-0 gap-0.5">
+          {a.priority === "high" && <span className="mt-0.5 size-1.5 rounded-full bg-rose-500" title={t(S.high)} />}
+          {a.reminderEnabled === 1 && <Bell className="size-3 text-muted-foreground" />}
+          <button
+            onClick={() => {
+              if (!confirm(t(S.confirmDelete))) return;
+              repo.deleteActivity(a.id, a.seriesId && confirm(t(S.deleteSeries)) ? "series" : "one");
+            }}
+            className="rounded p-0.5 text-muted-foreground hover:bg-muted"
+            title={t(S.delete)}
+          >
+            <Trash2 className="size-3" />
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function DayView({
   t,
   lang,
@@ -372,9 +475,27 @@ function DayView({
     .filter((a) => (showDone || a.status !== "completed"))
     .sort((a, b) => repo.minutesOf(a.start) - repo.minutesOf(b.start));
 
-  const byHour = (h: number) => dayItems.filter((a) => repo.minutesOf(a.start) >= h * 60 && repo.minutesOf(a.start) < (h + 1) * 60);
-  const curHour = date === today ? now.getHours() : -1;
+  const placed = layoutDay(dayItems);
+  const nowMin = now.getHours() * 60 + now.getMinutes();
+  const hours = Array.from({ length: TL_END - TL_START + 1 }, (_, i) => TL_START + i);
   const overdueCount = all.filter((a) => a.date < today && a.status !== "completed" && a.status !== "cancelled").length;
+
+  // Click an empty spot on the rail to add there, snapped to 15 minutes.
+  const addAtClick = (e: React.MouseEvent<HTMLButtonElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    let min = TL_START * 60 + Math.round((e.clientY - rect.top) / PX_PER_MIN / 15) * 15;
+    min = Math.max(TL_START * 60, Math.min(min, TL_END * 60 - 15));
+    onAdd({ date, start: `${pad2(Math.floor(min / 60))}:${pad2(min % 60)}` });
+  };
+
+  // Copy the previous day's activities onto this day (never replaces; warns if busy).
+  const repeatPrevDay = async () => {
+    const prev = addDaysKey(date, -1);
+    const items = all.filter((a) => a.date === prev && a.status !== "cancelled");
+    if (!items.length) return;
+    if (all.some((a) => a.date === date) && !confirm(t(S.applyWarnExisting))) return;
+    for (const a of items) await repo.duplicateActivity(a.id, date);
+  };
 
   const runBulk = async () => {
     const items = bulkText
@@ -405,7 +526,10 @@ function DayView({
         <Button size="sm" variant="ghost" onClick={() => setDate(today)}>
           {t(S.today)}
         </Button>
-        <Button size="sm" variant="outline" className="ms-auto" onClick={() => setBulk((b) => !b)}>
+        <Button size="sm" variant="outline" className="ms-auto" onClick={repeatPrevDay}>
+          <Copy className="size-4" /> {t(S.repeatPrevDay)}
+        </Button>
+        <Button size="sm" variant="outline" onClick={() => setBulk((b) => !b)}>
           <ListPlus className="size-4" /> {t(S.bulkAdd)}
         </Button>
         {overdueCount > 0 && (
@@ -451,34 +575,26 @@ function DayView({
         </label>
       </div>
 
-      {/* hour rail */}
+      {/* proportional timeline — position by start time, height by duration */}
       {dayItems.length === 0 && <p className="text-sm text-muted-foreground">{t(S.noActivities)}</p>}
-      <div className="divide-y divide-border rounded-lg border border-border">
-        {Array.from({ length: 19 }, (_, i) => i + 5).map((h) => {
-          const items = byHour(h);
-          const isCur = h === curHour;
-          return (
-            <div key={h} className={cn("flex gap-3 p-2", isCur && "bg-accent/5")}>
-              <button
-                onClick={() => onAdd({ date, start: `${String(h).padStart(2, "0")}:00` })}
-                className="w-12 shrink-0 pt-1 text-xs tabular-nums text-muted-foreground hover:text-foreground"
-                title={t(S.quickAdd)}
-              >
-                {String(h).padStart(2, "0")}:00
-              </button>
-              <div className="flex-1 space-y-1.5">
-                {items.map((a) => (
-                  <ActivityCard key={a.id} a={a} t={t} lang={lang} now={now} today={today} onEdit={onEdit} />
-                ))}
-                {items.length === 0 && (
-                  <button onClick={() => onAdd({ date, start: `${String(h).padStart(2, "0")}:00` })} className="h-6 w-full rounded text-start text-xs text-transparent hover:text-muted-foreground">
-                    + {t(S.add)}
-                  </button>
-                )}
-              </div>
-            </div>
-          );
-        })}
+      <div className="relative overflow-hidden rounded-lg border border-border bg-card" style={{ height: DAY_MIN * PX_PER_MIN }}>
+        {/* click empty space to add at that time */}
+        <button type="button" onClick={addAtClick} className="absolute inset-0 z-0" aria-label={t(S.quickAdd)} title={t(S.quickAdd)} />
+        {/* hour gridlines + labels */}
+        {hours.map((h) => (
+          <div key={h} className="pointer-events-none absolute inset-x-0 border-t border-border/50" style={{ top: (h - TL_START) * 60 * PX_PER_MIN }}>
+            <span className="absolute top-0.5 w-12 ps-1 text-[10px] tabular-nums text-muted-foreground">{pad2(h)}:00</span>
+          </div>
+        ))}
+        {/* current-time line */}
+        {date === today && nowMin >= TL_START * 60 && nowMin <= TL_END * 60 && (
+          <div className="pointer-events-none absolute inset-x-0 z-20 border-t-2 border-accent" style={{ top: (nowMin - TL_START * 60) * PX_PER_MIN }}>
+            <span className="absolute -top-[5px] size-2.5 rounded-full bg-accent" style={{ insetInlineStart: "2.25rem" }} />
+          </div>
+        )}
+        {placed.map((p) => (
+          <TimelineBlock key={p.a.id} p={p} t={t} lang={lang} onEdit={onEdit} />
+        ))}
       </div>
     </div>
   );

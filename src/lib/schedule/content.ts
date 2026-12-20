@@ -277,6 +277,7 @@ export const S = {
   bulkAdd: { ar: "إضافة دفعة", fr: "Ajout groupé", en: "Bulk Add" },
   bulkHint: { ar: "سطر لكلّ نشاط: العنوان، الوقت (HH:MM)", fr: "Une ligne par activité : titre, heure (HH:MM)", en: "One line per activity: title, time (HH:MM)" },
   moveHint: { ar: "اسحب النشاط إلى يوم آخر لنقله.", fr: "Glissez l'activité vers un autre jour.", en: "Drag an activity to another day to move it." },
+  repeatPrevDay: { ar: "تكرار اليوم السابق", fr: "Répéter la veille", en: "Repeat previous day" },
 } satisfies Record<string, L3>;
 
 /* weekday short labels (Mon-first) */
