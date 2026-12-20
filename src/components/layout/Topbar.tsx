@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { Menu, Search, Bell } from "lucide-react";
-import { Brand } from "./Brand";
+import { MyWayIcon } from "@/components/brand/Logo";
 import { ThemeToggle } from "./ThemeToggle";
 import { LanguageToggle } from "./LanguageToggle";
 import { Button } from "@/components/ui/Button";
@@ -11,27 +12,40 @@ import { AchievementsChip } from "@/components/achievements/AchievementsChip";
 import { SyncStatus } from "@/components/sync/SyncStatus";
 import { useLanguage } from "@/components/providers/LanguageProvider";
 import { useUserProfile } from "@/components/providers/UserProfileProvider";
+import { pageTitleKeyFromPath } from "@/lib/navigation";
 
 export function Topbar({ onOpenMenu }: { onOpenMenu: () => void }) {
   const { dict } = useLanguage();
   const { name } = useUserProfile();
+  const pathname = usePathname();
+
+  const titleKey = pageTitleKeyFromPath(pathname);
+  const pageTitle =
+    titleKey === "settings"
+      ? dict.settings.title
+      : titleKey === "achievements"
+        ? dict.achievements.title
+        : dict.nav[titleKey];
 
   return (
     <header className="sticky top-0 z-30 flex min-h-16 items-center gap-2 border-b border-border bg-background/80 px-4 pt-[env(safe-area-inset-top)] backdrop-blur sm:px-6">
       <Button
         variant="ghost"
         size="icon"
-        className="lg:hidden"
+        className="shrink-0 lg:hidden"
+        data-testid="mobile-menu-button"
         aria-label={dict.common.openMenu}
         onClick={onOpenMenu}
       >
         <Menu className="size-5" strokeWidth={1.75} />
       </Button>
 
-      {/* Brand shows in the bar only on mobile; desktop has it in the sidebar. */}
-      <div className="lg:hidden">
-        <Brand />
-      </div>
+      {/* Mobile: compact brand mark + current page title (desktop shows the
+          brand in the sidebar and needs neither here). */}
+      <Link href="/" aria-label={dict.nav.dashboard} className="shrink-0 lg:hidden">
+        <MyWayIcon className="size-8" />
+      </Link>
+      <h1 className="min-w-0 flex-1 truncate text-base font-semibold lg:hidden">{pageTitle}</h1>
 
       {/* Search — decorative placeholder for Phase 2 (no backend yet). */}
       <div className="relative hidden flex-1 md:block md:max-w-sm">

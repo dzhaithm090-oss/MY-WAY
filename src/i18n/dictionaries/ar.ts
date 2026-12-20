@@ -17,6 +17,7 @@ export const ar = {
     system: "النظام",
     openMenu: "فتح القائمة",
     closeMenu: "إغلاق القائمة",
+    more: "المزيد",
     explore: "ابدأ الاستكشاف",
     viewAll: "عرض الكل",
     search: "ابحث في MY WAY…",

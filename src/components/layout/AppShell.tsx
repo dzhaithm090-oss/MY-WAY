@@ -4,6 +4,7 @@ import { useState } from "react";
 import { X } from "lucide-react";
 import { Sidebar, SidebarNav } from "./Sidebar";
 import { Topbar } from "./Topbar";
+import { MobileBottomNav } from "./MobileBottomNav";
 import { Brand } from "./Brand";
 import { Button } from "@/components/ui/Button";
 import { AssistantLauncher } from "@/components/assistant/AssistantLauncher";
@@ -51,8 +52,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       <div className="flex min-w-0 flex-1 flex-col overflow-x-hidden">
         <Topbar onOpenMenu={() => setMobileOpen(true)} />
-        <main className="flex-1 pb-[env(safe-area-inset-bottom)]">{children}</main>
+        {/* Extra bottom padding on mobile clears the fixed bottom nav; desktop
+            has no bottom bar so only the safe-area inset applies. */}
+        <main className="flex-1 pb-[calc(4.5rem+env(safe-area-inset-bottom))] lg:pb-[env(safe-area-inset-bottom)]">
+          {children}
+        </main>
       </div>
+
+      {/* Mobile-only bottom navigation (desktop uses the sidebar). */}
+      <MobileBottomNav onOpenMenu={() => setMobileOpen(true)} />
 
       {/* AI assistant: present on every in-app route */}
       <AssistantLauncher />

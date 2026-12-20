@@ -18,6 +18,7 @@ export const fr: Dictionary = {
     system: "Système",
     openMenu: "Ouvrir le menu",
     closeMenu: "Fermer le menu",
+    more: "Plus",
     explore: "Commencer",
     viewAll: "Tout voir",
     search: "Rechercher dans MY WAY…",

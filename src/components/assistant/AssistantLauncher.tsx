@@ -37,7 +37,7 @@ export function AssistantLauncher() {
         onClick={() => setOpen(true)}
         aria-label={t.assistant.open}
         title={t.assistant.open}
-        className="fixed bottom-4 end-4 z-30 flex size-14 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+        className="fixed bottom-20 end-4 z-30 flex size-14 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background lg:bottom-4"
       >
         <Bot className="size-6" strokeWidth={1.75} />
       </button>
@@ -48,7 +48,7 @@ export function AssistantLauncher() {
   const ctxLabel = context.label ?? navLabels[context.module] ?? context.module;
 
   return (
-    <div className="fixed bottom-4 end-4 z-30 flex h-[70vh] max-h-[560px] w-[360px] max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-2xl">
+    <div className="fixed bottom-20 end-4 z-30 flex h-[70vh] max-h-[560px] w-[360px] max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-2xl lg:bottom-4">
       {/* Header */}
       <div className="flex items-center gap-2 border-b border-border p-3">
         <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">

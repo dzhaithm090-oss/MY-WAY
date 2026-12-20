@@ -67,6 +67,28 @@ export const secondaryNavItems: SecondaryNavItem[] = [
   { key: "settings", href: "/settings", icon: Settings },
 ];
 
+/**
+ * The few most-used destinations shown in the mobile bottom navigation bar.
+ * A fifth "More" slot (added in the component) opens the full drawer, so every
+ * other section stays one tap away. Order is fixed and direction-independent.
+ */
+export const bottomNavItems: NavItem[] = navItems.filter((i) =>
+  (["dashboard", "goals", "schedule", "german"] as NavKey[]).includes(i.key),
+);
+
+/**
+ * Resolve the current page's title key from a pathname's first segment, so the
+ * mobile header can show "where am I". Returns a NavKey, "settings",
+ * "achievements", or "dashboard" as a fallback.
+ */
+export function pageTitleKeyFromPath(pathname: string): NavKey | "settings" | "achievements" {
+  const seg = pathname.split("/").filter(Boolean)[0];
+  if (!seg) return "dashboard";
+  if (seg === "settings" || seg === "achievements") return seg;
+  const match = navItems.find((i) => i.href === `/${seg}`);
+  return match ? match.key : "dashboard";
+}
+
 /** Maps a route segment to its module dictionary key (for placeholder pages). */
 export const moduleKeyByPath: Record<string, ModuleKey> = {
   planner: "planner",
