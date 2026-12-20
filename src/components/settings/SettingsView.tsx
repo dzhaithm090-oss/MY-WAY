@@ -11,6 +11,7 @@ import { useTranslation } from "@/components/providers/LanguageProvider";
 import { useUserProfile } from "@/components/providers/UserProfileProvider";
 import { useAuth } from "@/components/providers/AuthProvider";
 import { SyncStatus } from "@/components/sync/SyncStatus";
+import { ChangePassword } from "./ChangePassword";
 
 export function SettingsView() {
   const t = useTranslation();
@@ -140,6 +141,7 @@ export function SettingsView() {
               {syncError}
             </p>
           )}
+          <ChangePassword />
         </Card>
       )}
     </Container>

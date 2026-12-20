@@ -16,6 +16,7 @@ interface AuthContextValue {
   syncError: string | null;
   lastSyncedAt: number | null;
   signIn: (email: string, password: string) => Promise<{ error: string | null }>;
+  changePassword: (currentPassword: string, newPassword: string) => Promise<{ error: string | null }>;
   signOut: () => Promise<void>;
   syncNow: () => void;
 }
@@ -173,6 +174,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return { error: error ? error.message : null };
   }, []);
 
+  const changePassword = useCallback(
+    async (currentPassword: string, newPassword: string) => {
+      const supabase = getSupabase();
+      if (!supabase) return { error: "not-configured" };
+      const emailAddr = session?.user?.email;
+      if (!emailAddr) return { error: "not-authenticated" };
+      // Re-verify the current password before allowing a change (defense against
+      // an unattended open session). Supabase Auth owns the password hashing and
+      // update — it is never stored by this app.
+      const { error: reauthError } = await supabase.auth.signInWithPassword({ email: emailAddr, password: currentPassword });
+      if (reauthError) return { error: reauthError.message };
+      const { error } = await supabase.auth.updateUser({ password: newPassword });
+      return { error: error ? error.message : null };
+    },
+    [session],
+  );
+
   const signOut = useCallback(async () => {
     const supabase = getSupabase();
     if (!supabase) return;
@@ -188,6 +206,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     syncError,
     lastSyncedAt,
     signIn,
+    changePassword,
     signOut,
     syncNow: doSync,
   };
