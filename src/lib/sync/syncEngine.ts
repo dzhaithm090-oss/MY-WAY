@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { db } from "@/lib/db/database";
+import { pruneSyncedOutbox } from "@/lib/db/outbox";
 import { nowIso } from "@/lib/db/ids";
 import { RECORDS_TABLE } from "@/lib/supabase/client";
 import { ENTITY_BINDINGS, bindingFor, recordStamp } from "./entityTables";
@@ -205,5 +206,9 @@ export async function runSync(supabase: SupabaseClient, userId: string): Promise
   const pushedOutbox = await pushOutbox(supabase, userId);
   const pushedEvents = await pushEvents(supabase, userId);
   const pulled = await pull(supabase, userId);
+  // Only reached when every step above succeeded: the pushed mutations are now
+  // durably in the cloud, so their synced outbox rows can be reclaimed. If any
+  // step threw, this is skipped and the entries remain for a safe retry.
+  await pruneSyncedOutbox();
   return { pushed: pushedOutbox + pushedEvents, pulled, bootstrapped };
 }

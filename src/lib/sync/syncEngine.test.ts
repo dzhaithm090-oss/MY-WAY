@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { db } from "@/lib/db/database";
 import { enqueueMutation } from "@/lib/db/outbox";
-import { pushOutbox, pull, bootstrapPush } from "./syncEngine";
+import { pushOutbox, pull, bootstrapPush, runSync } from "./syncEngine";
 
 const UID = "user-1";
 
@@ -61,9 +61,21 @@ function makeStrictUpsertFake() {
 }
 
 beforeEach(async () => {
-  await Promise.all([db.tasks.clear(), db.scheduleActivities.clear(), db.outbox.clear()]);
+  await Promise.all([db.tasks.clear(), db.scheduleActivities.clear(), db.outbox.clear(), db.events.clear()]);
   if (typeof localStorage !== "undefined") localStorage.clear();
 });
+
+/** Fake whose UPSERT always errors — to prove a failed push loses nothing. */
+function makeFailingUpsertFake() {
+  const builder: Record<string, unknown> = {
+    upsert: () => Promise.resolve({ error: { message: "network down", code: "503" } }),
+    select: () => builder,
+    gt: () => builder,
+    order: () => builder,
+    range: () => Promise.resolve({ data: [], error: null }),
+  };
+  return { from: () => builder } as unknown as SupabaseClient;
+}
 
 describe("pushOutbox", () => {
   it("uploads pending mutations and marks them synced", async () => {
@@ -138,6 +150,38 @@ describe("pull (last-writer-wins, non-destructive, no loop)", () => {
     expect(await db.tasks.get("t3")).toBeUndefined(); // deleted
     expect((await db.scheduleActivities.get("a1"))?.title).toBe("from-cloud"); // routed to right table
     expect(await db.outbox.count()).toBe(0); // pull never enqueues → no sync loop
+  });
+});
+
+describe("runSync (full cycle: integrity + hygiene)", () => {
+  it("prunes synced outbox entries after a fully successful cycle", async () => {
+    await enqueueMutation("task", "t1", "create", { id: "t1", title: "A", updatedAt: "2026-01-01T00:00:00.000Z" });
+    const fake = makeFake();
+
+    const res = await runSync(fake.api, UID);
+    expect(res.pushed).toBeGreaterThanOrEqual(1);
+    // Confirmed in the cloud → the synced rows are reclaimed, nothing pending.
+    expect(await db.outbox.count()).toBe(0);
+    expect(await db.outbox.where("synced").equals(0).count()).toBe(0);
+  });
+
+  it("keeps pending mutations (loses nothing) when a push fails, and does not prune", async () => {
+    await enqueueMutation("task", "t1", "create", { id: "t1", title: "A", updatedAt: "2026-01-01T00:00:00.000Z" });
+
+    await expect(runSync(makeFailingUpsertFake(), UID)).rejects.toBeTruthy();
+    // The failed cycle left the entry unsent and un-pruned, ready for retry.
+    expect(await db.outbox.where("synced").equals(0).count()).toBe(1);
+  });
+
+  it("is idempotent: a second run after a transient failure sends the change once, then prunes", async () => {
+    await enqueueMutation("task", "t1", "create", { id: "t1", title: "A", updatedAt: "2026-01-01T00:00:00.000Z" });
+    await expect(runSync(makeFailingUpsertFake(), UID)).rejects.toBeTruthy();
+
+    const fake = makeFake();
+    await runSync(fake.api, UID);
+    const t1 = fake.upserts.filter((r) => r.entity === "task" && r.entity_id === "t1");
+    expect(t1).toHaveLength(1); // exactly one cloud row — no duplication
+    expect(await db.outbox.count()).toBe(0); // pruned after success
   });
 });
 

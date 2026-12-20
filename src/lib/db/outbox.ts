@@ -28,3 +28,13 @@ export async function enqueueMutation(
 export function pendingMutationCount(): Promise<number> {
   return db.outbox.where("synced").equals(0).count();
 }
+
+/**
+ * Remove already-synced mutations so the durable outbox cannot grow without
+ * bound over months of use. Only entries confirmed synced (synced = 1) are
+ * deleted; anything still pending (synced = 0) is never touched, so no unsent
+ * change can be lost. Returns how many were pruned.
+ */
+export function pruneSyncedOutbox(): Promise<number> {
+  return db.outbox.where("synced").equals(1).delete();
+}

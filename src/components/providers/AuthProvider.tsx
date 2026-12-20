@@ -22,7 +22,24 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
+// Normal cadence between successful syncs. On repeated failures the delay backs
+// off geometrically up to SYNC_MAX_BACKOFF_MS, then resets on the next success
+// or on an online/focus event — so transient outages recover automatically
+// without hammering the server.
 const SYNC_INTERVAL_MS = 45_000;
+const SYNC_MAX_BACKOFF_MS = 8 * 60_000;
+
+/** True for errors that mean the session is gone and the user must sign in. */
+function isAuthExpiry(err: { message?: string; code?: string; status?: number } | undefined): boolean {
+  if (!err) return false;
+  if (err.status === 401 || err.code === "401" || err.code === "PGRST301") return true;
+  const m = (err.message ?? "").toLowerCase();
+  return m.includes("jwt") || m.includes("expired") || m.includes("not authenticated") || m.includes("invalid token");
+}
+
+interface WebLockNavigator {
+  locks?: { request: (name: string, opts: { ifAvailable?: boolean }, cb: (lock: unknown) => Promise<void>) => Promise<void> };
+}
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const configured = isSupabaseConfigured;
@@ -33,36 +50,63 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [lastSyncedAt, setLastSyncedAt] = useState<number | null>(null);
   const running = useRef(false);
 
-  const doSync = useCallback(async () => {
+  // Returns true when the cycle succeeded or was safely skipped (so the caller
+  // keeps the normal cadence), false when it errored (so the caller backs off).
+  const doSync = useCallback(async (): Promise<boolean> => {
     const supabase = getSupabase();
     const uid = session?.user?.id;
-    if (!supabase || !uid) return;
-    if (running.current) return;
+    if (!supabase || !uid) return true;
+    if (running.current) return true; // already syncing in THIS tab
     if (typeof navigator !== "undefined" && !navigator.onLine) {
       setSyncState("offline");
-      return;
+      return true; // not a failure — an "online" event will retry
     }
+
     running.current = true;
     setSyncState("syncing");
+    let ok = true;
+    let ran = false;
+
+    const cycle = async () => {
+      ran = true;
+      try {
+        await runSync(supabase, uid);
+        setSyncState("idle");
+        setSyncError(null);
+        setLastSyncedAt(Date.now());
+      } catch (e: unknown) {
+        ok = false;
+        // Never hide the real cause: capture message + code and log it so it is
+        // diagnosable from the UI tooltip and the browser console.
+        const err = e as { message?: string; code?: string; hint?: string; status?: number } | undefined;
+        const parts = [err?.message ?? String(e)];
+        if (err?.code) parts.push(`[${err.code}]`);
+        if (err?.hint) parts.push(`— ${err.hint}`);
+        const detail = isAuthExpiry(err) ? `Session expired — please sign in again. (${parts.join(" ")})` : parts.join(" ");
+        setSyncError(detail);
+        setSyncState("error");
+        console.error("[MY WAY sync]", detail, e);
+      }
+    };
+
     try {
-      await runSync(supabase, uid);
-      setSyncState("idle");
-      setSyncError(null);
-      setLastSyncedAt(Date.now());
-    } catch (e: unknown) {
-      // Never hide the real cause: capture message + code and log it so it is
-      // diagnosable from the UI tooltip and the browser console.
-      const err = e as { message?: string; code?: string; hint?: string } | undefined;
-      const parts = [err?.message ?? String(e)];
-      if (err?.code) parts.push(`[${err.code}]`);
-      if (err?.hint) parts.push(`— ${err.hint}`);
-      const detail = parts.join(" ");
-      setSyncError(detail);
-      setSyncState("error");
-      console.error("[MY WAY sync]", detail, e);
+      // Cross-tab mutual exclusion: when several tabs are open they share one
+      // IndexedDB, so only one may sync at a time. `ifAvailable` means a tab that
+      // cannot get the lock skips this round instead of queueing/duplicating work.
+      const locks = (typeof navigator !== "undefined" ? (navigator as WebLockNavigator).locks : undefined);
+      if (locks?.request) {
+        await locks.request("myway-sync", { ifAvailable: true }, async (lock) => {
+          if (!lock) return; // another tab holds the lock — let it do the work
+          await cycle();
+        });
+        if (!ran) setSyncState("idle"); // skipped because another tab is syncing
+      } else {
+        await cycle();
+      }
     } finally {
       running.current = false;
     }
+    return ok;
   }, [session]);
 
   // Resolve the current session and subscribe to auth changes.
@@ -85,20 +129,40 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
-  // Sync on login, on reconnect, on focus, and on an interval.
+  // Sync on login, on reconnect, on focus, and on a self-scheduling timer whose
+  // delay backs off on failure and resets on success or a user signal.
   useEffect(() => {
     if (!session) return;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- deliberate sync trigger on login/reconnect
-    doSync();
-    const onOnline = () => doSync();
-    const onFocus = () => doSync();
-    window.addEventListener("online", onOnline);
-    window.addEventListener("focus", onFocus);
-    const id = setInterval(doSync, SYNC_INTERVAL_MS);
+    let cancelled = false;
+    let delay = SYNC_INTERVAL_MS;
+    let timer: ReturnType<typeof setTimeout>;
+
+    const loop = async () => {
+      const ok = await doSync();
+      if (cancelled) return;
+      delay = ok ? SYNC_INTERVAL_MS : Math.min(delay * 2, SYNC_MAX_BACKOFF_MS);
+      timer = setTimeout(loop, delay);
+    };
+
+    // Kick the first run off the effect body (via a 0ms timer) so no state is
+    // set synchronously during render, then let the loop reschedule itself.
+    timer = setTimeout(loop, 0);
+
+    // A user signal (reconnect/focus) resets the backoff and syncs immediately.
+    const kick = () => {
+      if (cancelled) return;
+      delay = SYNC_INTERVAL_MS;
+      clearTimeout(timer);
+      timer = setTimeout(loop, 0);
+    };
+    window.addEventListener("online", kick);
+    window.addEventListener("focus", kick);
+
     return () => {
-      window.removeEventListener("online", onOnline);
-      window.removeEventListener("focus", onFocus);
-      clearInterval(id);
+      cancelled = true;
+      clearTimeout(timer);
+      window.removeEventListener("online", kick);
+      window.removeEventListener("focus", kick);
     };
   }, [session, doSync]);
 
