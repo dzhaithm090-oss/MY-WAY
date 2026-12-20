@@ -58,7 +58,7 @@ export interface SectionConfig {
 /** Every library, in the order shown on the Dental Academy home. */
 export const DENTAL_SECTIONS: SectionConfig[] = [
   { key: "lessons", icon: BookOpen, hasFiles: true, hasLinks: true, hasCategory: true, fields: [{ key: "description", multiline: true }] },
-  { key: "videos", icon: Video, hasFiles: false, hasLinks: true, hasCategory: true, fields: [{ key: "description", multiline: true }] },
+  { key: "videos", icon: Video, hasFiles: true, hasLinks: true, hasCategory: true, fields: [{ key: "description", multiline: true }] },
   { key: "notes", icon: NotebookPen, hasFiles: true, hasLinks: true, hasCategory: true, fields: [{ key: "body", multiline: true }] },
   { key: "cases", icon: Stethoscope, hasFiles: true, hasLinks: false, hasCategory: true, fields: [{ key: "diagnosis", multiline: true }, { key: "notes", multiline: true }] },
   { key: "references", icon: Library, hasFiles: true, hasLinks: true, hasCategory: true, fields: [{ key: "author" }, { key: "notes", multiline: true }] },

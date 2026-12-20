@@ -60,6 +60,7 @@ interface Draft {
 }
 
 const isImage = (mime: string) => mime.startsWith("image/");
+const isVideo = (mime: string) => mime.startsWith("video/");
 
 function draftFromItem(item: DentalItem): Draft {
   return {
@@ -319,15 +320,18 @@ function ItemCard({
   const d = dict.dental;
   const cfg = sectionConfig(item.section);
   const firstImage = item.files.find((f) => isImage(f.mimeType));
+  const firstVideo = !firstImage ? item.files.find((f) => isVideo(f.mimeType)) : undefined;
   const snippet = Object.values(item.fields).find((v) => v.trim()) ?? "";
 
   return (
     <div className="group relative flex flex-col overflow-hidden rounded-xl border border-border bg-card">
       <button type="button" onClick={() => onOpen(item)} className="flex flex-1 flex-col text-start">
-        {firstImage && (
+        {firstImage ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={firstImage.dataUrl} alt={item.title} className="h-28 w-full object-cover" />
-        )}
+        ) : firstVideo ? (
+          <video src={firstVideo.dataUrl} muted playsInline className="h-28 w-full bg-black object-contain" />
+        ) : null}
         <div className="flex flex-1 flex-col gap-1.5 p-3">
           <div className="flex items-start justify-between gap-2">
             <span className="line-clamp-2 text-sm font-medium">{item.title || d.untitled}</span>
@@ -384,7 +388,7 @@ function ItemEditor({ initial, onClose }: { initial: Draft; onClose: () => void 
 
   const accept = cfg.imagesOnly
     ? "image/png,image/jpeg,image/webp,image/gif"
-    : "image/png,image/jpeg,image/webp,image/gif,application/pdf,.doc,.docx,.ppt,.pptx,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.presentationml.presentation";
+    : "image/png,image/jpeg,image/webp,image/gif,video/mp4,video/webm,video/quicktime,video/ogg,application/pdf,.doc,.docx,.ppt,.pptx,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.presentationml.presentation";
 
   async function addFiles(list: FileList | null) {
     if (!list || list.length === 0) return;
@@ -568,6 +572,8 @@ function ItemEditor({ initial, onClose }: { initial: Draft; onClose: () => void 
                         {isImage(f.mimeType) ? (
                           // eslint-disable-next-line @next/next/no-img-element
                           <img src={f.dataUrl} alt={f.name} className="aspect-square w-full object-cover" />
+                        ) : isVideo(f.mimeType) ? (
+                          <video src={f.dataUrl} controls playsInline className="aspect-square w-full bg-black object-contain" />
                         ) : (
                           <a
                             href={f.dataUrl}

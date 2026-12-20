@@ -27,8 +27,16 @@ export const ALLOWED_FILE_TYPES = [
 
 export const IMAGE_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif"] as const;
 
-/** Max stored size per file (data URL length ≈ bytes), ~10 MB. */
+/** Accepted video types (uploaded clips for cases, lessons, the video academy…). */
+export const VIDEO_TYPES = ["video/mp4", "video/webm", "video/quicktime", "video/ogg"] as const;
+
+export const isImageType = (mime: string) => mime.startsWith("image/");
+export const isVideoType = (mime: string) => mime.startsWith("video/");
+
+/** Max actual file size (not base64 length): images/documents ~10 MB. */
 export const MAX_FILE_BYTES = 10 * 1024 * 1024;
+/** Videos are stored inline (base64) and synced, so keep clips short: ~25 MB. */
+export const MAX_VIDEO_BYTES = 25 * 1024 * 1024;
 
 export class FileTooLargeError extends Error {
   constructor() {
@@ -57,10 +65,17 @@ function readAsDataUrl(file: File): Promise<string> {
  * `imagesOnly` for libraries that accept pictures only (gallery, radiology).
  */
 export async function readDentalFile(file: File, imagesOnly = false): Promise<DentalFile> {
-  const allowed: readonly string[] = imagesOnly ? IMAGE_TYPES : ALLOWED_FILE_TYPES;
+  // Images-only libraries (gallery, radiology) take pictures; every other
+  // section also accepts video clips and documents.
+  const allowed: readonly string[] = imagesOnly
+    ? IMAGE_TYPES
+    : [...ALLOWED_FILE_TYPES, ...VIDEO_TYPES];
   if (!allowed.includes(file.type)) throw new FileTypeError();
+  // Guard against the real byte size (not the inflated base64 length) so that
+  // ordinary phone photos are not wrongly rejected; videos get a larger cap.
+  const limit = isVideoType(file.type) ? MAX_VIDEO_BYTES : MAX_FILE_BYTES;
+  if (file.size > limit) throw new FileTooLargeError();
   const dataUrl = await readAsDataUrl(file);
-  if (dataUrl.length > MAX_FILE_BYTES) throw new FileTooLargeError();
   return { id: newId(), name: file.name, mimeType: file.type, dataUrl, size: file.size };
 }
 

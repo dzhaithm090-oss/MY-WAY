@@ -12,8 +12,44 @@ import {
   recentItems,
   continueItems,
   countsBySection,
+  readDentalFile,
+  FileTypeError,
+  FileTooLargeError,
+  MAX_VIDEO_BYTES,
 } from "./dentalRepository";
 import type { DentalFile } from "@/lib/db/types";
+
+// The repository test env (Node) has no FileReader; provide a minimal shim so
+// readDentalFile's data-URL read can be exercised.
+const g = globalThis as unknown as { FileReader?: unknown };
+if (typeof g.FileReader === "undefined") {
+  class FileReaderShim {
+    result: string | null = null;
+    error: unknown = null;
+    onload: (() => void) | null = null;
+    onerror: (() => void) | null = null;
+    readAsDataURL(blob: Blob) {
+      blob
+        .arrayBuffer()
+        .then((buf) => {
+          this.result = `data:${blob.type};base64,${Buffer.from(buf).toString("base64")}`;
+          this.onload?.();
+        })
+        .catch((e) => {
+          this.error = e;
+          this.onerror?.();
+        });
+    }
+  }
+  g.FileReader = FileReaderShim;
+}
+
+/** Build a File whose reported `size` we control (for size-limit tests). */
+function fakeFile(name: string, type: string, size: number): File {
+  const f = new File(["x"], name, { type });
+  Object.defineProperty(f, "size", { value: size });
+  return f;
+}
 
 const P = "profile-A";
 const img: DentalFile = {
@@ -27,6 +63,30 @@ const img: DentalFile = {
 beforeEach(async () => {
   await db.dentalItems.clear();
   await db.outbox.clear();
+});
+
+describe("readDentalFile", () => {
+  it("accepts an image and a video in a normal section", async () => {
+    const image = await readDentalFile(new File(["hello"], "x.png", { type: "image/png" }));
+    expect(image.mimeType).toBe("image/png");
+    expect(image.dataUrl.startsWith("data:")).toBe(true);
+
+    const video = await readDentalFile(new File(["clip-bytes"], "clip.mp4", { type: "video/mp4" }));
+    expect(video.mimeType).toBe("video/mp4");
+    expect(video.dataUrl.startsWith("data:")).toBe(true);
+  });
+
+  it("rejects a video in an images-only library (radiology/gallery)", async () => {
+    await expect(readDentalFile(fakeFile("clip.mp4", "video/mp4", 1000), true)).rejects.toBeInstanceOf(FileTypeError);
+  });
+
+  it("rejects an unsupported type", async () => {
+    await expect(readDentalFile(fakeFile("a.exe", "application/x-msdownload", 10))).rejects.toBeInstanceOf(FileTypeError);
+  });
+
+  it("rejects a video above the video size cap", async () => {
+    await expect(readDentalFile(fakeFile("big.mp4", "video/mp4", MAX_VIDEO_BYTES + 1))).rejects.toBeInstanceOf(FileTooLargeError);
+  });
 });
 
 describe("dentalRepository", () => {
