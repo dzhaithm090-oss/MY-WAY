@@ -71,7 +71,7 @@ const fmtDur = (min: number) => {
 /* --------------------- proportional timeline model -------------------- */
 const TL_START = 5; // 05:00
 const TL_END = 24; // 24:00
-const PX_PER_MIN = 1; // 1px per minute → readable, proportional heights
+const PX_PER_MIN = 1.4; // px per minute → comfortable, tappable rows (30min≈42px)
 const DAY_MIN = (TL_END - TL_START) * 60;
 const pad2 = (n: number) => String(n).padStart(2, "0");
 
@@ -477,7 +477,7 @@ function DayView({
 
   const placed = layoutDay(dayItems);
   const nowMin = now.getHours() * 60 + now.getMinutes();
-  const hours = Array.from({ length: TL_END - TL_START + 1 }, (_, i) => TL_START + i);
+  const slots = Array.from({ length: (TL_END - TL_START) * 2 + 1 }, (_, i) => i); // 30-min grid
   const overdueCount = all.filter((a) => a.date < today && a.status !== "completed" && a.status !== "cancelled").length;
 
   // Click an empty spot on the rail to add there, snapped to 15 minutes.
@@ -580,12 +580,18 @@ function DayView({
       <div className="relative overflow-hidden rounded-lg border border-border bg-card" style={{ height: DAY_MIN * PX_PER_MIN }}>
         {/* click empty space to add at that time */}
         <button type="button" onClick={addAtClick} className="absolute inset-0 z-0" aria-label={t(S.quickAdd)} title={t(S.quickAdd)} />
-        {/* hour gridlines + labels */}
-        {hours.map((h) => (
-          <div key={h} className="pointer-events-none absolute inset-x-0 border-t border-border/50" style={{ top: (h - TL_START) * 60 * PX_PER_MIN }}>
-            <span className="absolute top-0.5 w-12 ps-1 text-[10px] tabular-nums text-muted-foreground">{pad2(h)}:00</span>
-          </div>
-        ))}
+        {/* half-hour gridlines + labels (05:00, 05:30, 06:00 …) */}
+        {slots.map((i) => {
+          const min = TL_START * 60 + i * 30;
+          const half = min % 60 !== 0;
+          return (
+            <div key={i} className={cn("pointer-events-none absolute inset-x-0 border-t", half ? "border-border/30" : "border-border/60")} style={{ top: i * 30 * PX_PER_MIN }}>
+              <span className={cn("absolute top-0.5 w-12 ps-1 text-[10px] tabular-nums", half ? "text-muted-foreground/60" : "text-muted-foreground")}>
+                {pad2(Math.floor(min / 60))}:{pad2(min % 60)}
+              </span>
+            </div>
+          );
+        })}
         {/* current-time line */}
         {date === today && nowMin >= TL_START * 60 && nowMin <= TL_END * 60 && (
           <div className="pointer-events-none absolute inset-x-0 z-20 border-t-2 border-accent" style={{ top: (nowMin - TL_START * 60) * PX_PER_MIN }}>

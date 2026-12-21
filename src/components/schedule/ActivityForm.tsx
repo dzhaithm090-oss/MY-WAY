@@ -23,6 +23,14 @@ import type {
 const input =
   "h-10 w-full rounded-lg border border-border bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
+const QUICK_DURATIONS = [15, 30, 45, 60, 90, 120];
+/** Add minutes to an HH:MM time, clamped to end of day. */
+const addMinutes = (hhmm: string, mins: number): string => {
+  const [h, m] = hhmm.split(":").map(Number);
+  const total = Math.min((h || 0) * 60 + (m || 0) + mins, 23 * 60 + 59);
+  return `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
+};
+
 const PRIORITIES: { value: SchedulePriority; label: L3 }[] = [
   { value: "low", label: S.low },
   { value: "medium", label: S.medium },
@@ -170,8 +178,32 @@ export function ActivityForm({
             </label>
             <label className="flex flex-col gap-1 text-xs font-medium text-muted-foreground">
               {t(S.startTime)}
-              <input type="time" className={input} value={start} onChange={(e) => setStart(e.target.value)} />
+              <input type="time" step={900} className={input} value={start} onChange={(e) => setStart(e.target.value)} />
             </label>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <label className="flex flex-col gap-1 text-xs font-medium text-muted-foreground">
+              {t(S.endTime)}
+              <input type="time" step={900} className={input} value={end} onChange={(e) => setEnd(e.target.value)} />
+            </label>
+            <div className="flex flex-col gap-1 text-xs font-medium text-muted-foreground">
+              {t(S.duration)}
+              <div className="flex flex-wrap gap-1">
+                {QUICK_DURATIONS.map((d) => (
+                  <button
+                    key={d}
+                    type="button"
+                    onClick={() => setEnd(addMinutes(start, d))}
+                    className={cn(
+                      "rounded-md border px-2 py-1 text-xs tabular-nums",
+                      end === addMinutes(start, d) ? "border-primary bg-primary text-primary-foreground" : "border-border text-muted-foreground hover:bg-muted",
+                    )}
+                  >
+                    {d}
+                  </button>
+                ))}
+              </div>
+            </div>
           </div>
           <label className="flex flex-col gap-1 text-xs font-medium text-muted-foreground">
             {t(S.category)}
@@ -191,16 +223,10 @@ export function ActivityForm({
 
         {advanced && (
           <div className="space-y-3 border-t border-border pt-3">
-            <div className="grid grid-cols-2 gap-3">
-              <label className="flex flex-col gap-1 text-xs font-medium text-muted-foreground">
-                {t(S.endTime)}
-                <input type="time" className={input} value={end} onChange={(e) => setEnd(e.target.value)} />
-              </label>
-              <label className="flex flex-col gap-1 text-xs font-medium text-muted-foreground">
-                {t(S.location)}
-                <input className={input} value={location} onChange={(e) => setLocation(e.target.value)} />
-              </label>
-            </div>
+            <label className="flex flex-col gap-1 text-xs font-medium text-muted-foreground">
+              {t(S.location)}
+              <input className={input} value={location} onChange={(e) => setLocation(e.target.value)} />
+            </label>
             <input className={input} placeholder={t(S.subcategory)} value={subcategory} onChange={(e) => setSubcategory(e.target.value)} />
             <div className="grid grid-cols-2 gap-3">
               <label className="flex flex-col gap-1 text-xs font-medium text-muted-foreground">
