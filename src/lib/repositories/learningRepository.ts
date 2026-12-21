@@ -108,17 +108,29 @@ export async function upsertReviewItem(
   return rec;
 }
 
+export function listReviewItems(
+  domain: LearnDomain,
+  profileId = localProfileId(),
+): Promise<LearnReviewItem[]> {
+  return db.learnReviewItems.where("[profileId+domain]").equals([profileId, domain]).toArray();
+}
+
+export function getReviewItem(id: string): Promise<LearnReviewItem | undefined> {
+  return db.learnReviewItems.get(id);
+}
+
 /** Items due on or before `onDate` (YYYY-MM-DD), for the given domain. */
 export async function dueReviewItems(
   domain: LearnDomain,
   onDate: string,
   profileId = localProfileId(),
 ): Promise<LearnReviewItem[]> {
-  const rows = await db.learnReviewItems
-    .where("[profileId+domain]")
-    .equals([profileId, domain])
-    .toArray();
+  const rows = await listReviewItems(domain, profileId);
   return rows.filter((r) => r.due <= onDate);
+}
+
+export function getMistake(id: string): Promise<LearnMistake | undefined> {
+  return db.learnMistakes.get(id);
 }
 
 /* ------------------------------ Daily Challenge ---------------------------- */
@@ -151,6 +163,13 @@ export function getDaily(
   date: string,
 ): Promise<LearnDailyRecord | undefined> {
   return db.learnDaily.get(`${domain}:${date}`);
+}
+
+export function listDaily(
+  domain: LearnDomain,
+  profileId = localProfileId(),
+): Promise<LearnDailyRecord[]> {
+  return db.learnDaily.where("[profileId+domain]").equals([profileId, domain]).toArray();
 }
 
 /* -------------------------------- Stat snapshots --------------------------- */
