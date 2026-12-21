@@ -207,3 +207,51 @@ export async function knowledgeMap(domain: LearnDomain, locale: ExpLocale): Prom
   const attempts = await repo.listAttempts(domain);
   return buildKnowledgeMap(domain, getCards(domain, locale), attempts);
 }
+
+/* ---------------------------------- Hub ------------------------------------ */
+
+export interface HubSummary {
+  due: number;
+  weak: number;
+  attempts: number;
+  accuracy: number;
+  dailyDone: boolean;
+  totalCards: number;
+}
+
+/** One bundled, read-mostly summary for the Learning Hub home, per domain. */
+export async function hubSummary(
+  domain: LearnDomain,
+  locale: ExpLocale,
+  date = todayStr(),
+): Promise<HubSummary> {
+  const [due, attempts, daily, mistakes] = await Promise.all([
+    repo.dueReviewItems(domain, date),
+    repo.listAttempts(domain),
+    repo.listDaily(domain),
+    repo.listMistakes(domain),
+  ]);
+  const m = computeMetrics(attempts, daily);
+  return {
+    due: due.length,
+    weak: mistakes.filter((x) => x.reviewState !== "mastered").length,
+    attempts: m.attempts,
+    accuracy: m.accuracy,
+    dailyDone: daily.some((d) => d.date === date && Boolean(d.completedAt)),
+    totalCards: getCards(domain, locale).length,
+  };
+}
+
+/** The learner's weak-point cards (not yet mastered), joined to content. */
+export async function mistakeCards(domain: LearnDomain, locale: ExpLocale): Promise<RecallCard[]> {
+  const mistakes = await repo.listMistakes(domain);
+  const ids = new Set(
+    mistakes.filter((x) => x.reviewState !== "mastered" && x.sourceId).map((x) => x.sourceId),
+  );
+  return getCards(domain, locale).filter((c) => ids.has(c.id));
+}
+
+/** Today's daily record for a domain, if any. */
+export function todayDaily(domain: LearnDomain, date = todayStr()) {
+  return repo.getDaily(domain, date);
+}

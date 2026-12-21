@@ -35,3 +35,4 @@ export {
   type MistakeView,
 } from "./mistakes";
 export * as engine from "./service";
+export type { HubSummary } from "./service";

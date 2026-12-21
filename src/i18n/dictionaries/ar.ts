@@ -45,6 +45,7 @@ export const ar = {
     german: "الألمانية",
     dentistry: "الفضاء السنّي",
     dentalAcademy: "الأكاديمية السنّية",
+    learning: "مركز التعلّم",
     habits: "العادات",
     goals: "أهدافي",
     fitness: "اللياقة",

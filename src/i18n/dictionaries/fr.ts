@@ -46,6 +46,7 @@ export const fr: Dictionary = {
     german: "Allemand",
     dentistry: "Espace dentaire",
     dentalAcademy: "Académie dentaire",
+    learning: "Centre d'apprentissage",
     habits: "Habitudes",
     goals: "Objectifs",
     fitness: "Forme",
