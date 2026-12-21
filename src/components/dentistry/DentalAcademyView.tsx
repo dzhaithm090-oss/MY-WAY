@@ -50,13 +50,55 @@ import type { DentalCategory, DentalFile, DentalItem, DentalSection } from "@/li
 import { cn } from "@/lib/utils";
 import { DentalFacts } from "./DentalFacts";
 import { factOfTheDay, triText, FACT_UI, CATEGORY_LABELS, DENTAL_FACTS } from "@/lib/dental/facts";
+import { AcademyModule } from "./AcademyModule";
+import { ClinicalCases, ExamPrep } from "./ClinicalCasesExam";
+import { DentalDocuments } from "./DentalDocuments";
+import { ACADEMY_MODULES, type AcademyKey } from "@/lib/dental/academy";
+import type { Tri } from "@/lib/dental/academy/types";
+import {
+  GraduationCap,
+  Stethoscope,
+  ClipboardList,
+  ClipboardCheck,
+  Pill,
+  Wrench,
+  Layers,
+  ScanLine,
+  Library as LibraryIcon,
+  Award,
+} from "lucide-react";
 
 type View =
   | { type: "home" }
   | { type: "section"; section: DentalSection }
   | { type: "favorites" }
   | { type: "facts" }
+  | { type: "academy"; module: AcademyKey }
+  | { type: "cases" }
+  | { type: "exam" }
+  | { type: "documents" }
   | { type: "search" };
+
+/** Academy library entries shown on the home grid (title + icon + target view). */
+const ACADEMY_NAV: { view: View; name: Tri; Icon: typeof GraduationCap }[] = [
+  { view: { type: "academy", module: "specialties" }, name: ACADEMY_MODULES.specialties.name, Icon: GraduationCap },
+  { view: { type: "cases" }, name: { fr: "Cas cliniques", ar: "حالات سريرية", en: "Clinical cases" }, Icon: Stethoscope },
+  { view: { type: "academy", module: "protocols" }, name: ACADEMY_MODULES.protocols.name, Icon: ClipboardList },
+  { view: { type: "academy", module: "pharmacology" }, name: ACADEMY_MODULES.pharmacology.name, Icon: Pill },
+  { view: { type: "academy", module: "instruments" }, name: ACADEMY_MODULES.instruments.name, Icon: Wrench },
+  { view: { type: "academy", module: "materials" }, name: ACADEMY_MODULES.materials.name, Icon: Layers },
+  { view: { type: "documents" }, name: { fr: "Documents médicaux", ar: "وثائق طبية", en: "Medical documents" }, Icon: FileText },
+  { view: { type: "academy", module: "radiology" }, name: ACADEMY_MODULES.radiology.name, Icon: ScanLine },
+  { view: { type: "exam" }, name: { fr: "Préparation examens", ar: "تحضير الامتحانات", en: "Exam prep" }, Icon: ClipboardCheck },
+  { view: { type: "academy", module: "library" }, name: ACADEMY_MODULES.library.name, Icon: LibraryIcon },
+  { view: { type: "academy", module: "formations" }, name: ACADEMY_MODULES.formations.name, Icon: Award },
+];
+
+const ACADEMY_TITLES: Record<string, Tri> = {
+  cases: { fr: "Cas cliniques", ar: "حالات سريرية", en: "Clinical cases" },
+  exam: { fr: "Préparation examens", ar: "تحضير الامتحانات", en: "Exam prep" },
+  documents: { fr: "Documents médicaux", ar: "وثائق طبية", en: "Medical documents" },
+};
 
 interface Draft {
   id?: string;
@@ -128,9 +170,13 @@ export function DentalAcademyView() {
                   ? d.sections.favorites
                   : view.type === "facts"
                     ? triText(FACT_UI.title, locale)
-                    : view.type === "search"
-                      ? d.smartSearch
-                      : d.title}
+                    : view.type === "academy"
+                      ? triText(ACADEMY_MODULES[view.module].name, locale)
+                      : view.type === "cases" || view.type === "exam" || view.type === "documents"
+                        ? triText(ACADEMY_TITLES[view.type], locale)
+                        : view.type === "search"
+                          ? d.smartSearch
+                          : d.title}
             </h1>
             {view.type === "home" && <p className="mt-1 text-sm text-muted-foreground">{d.subtitle}</p>}
           </div>
@@ -165,6 +211,10 @@ export function DentalAcademyView() {
       {view.type === "favorites" && <FavoritesList onOpenItem={openItem} />}
       {view.type === "section" && <SectionList section={view.section} onOpenItem={openItem} />}
       {view.type === "facts" && <DentalFacts />}
+      {view.type === "academy" && <AcademyModule mod={ACADEMY_MODULES[view.module]} />}
+      {view.type === "cases" && <ClinicalCases />}
+      {view.type === "exam" && <ExamPrep />}
+      {view.type === "documents" && <DentalDocuments />}
 
       {editor && <ItemEditor initial={editor} onClose={() => setEditor(null)} />}
     </Container>
@@ -279,6 +329,31 @@ function HomeView({
             <span className="text-sm font-medium leading-tight">{triText(FACT_UI.title, locale)}</span>
             <span className="text-xs text-muted-foreground">{DENTAL_FACTS.length}</span>
           </button>
+        </div>
+      </section>
+
+      {/* Academy library */}
+      <section className="space-y-2">
+        <h2 className="text-sm font-semibold text-muted-foreground">
+          {triText({ fr: "Académie dentaire", ar: "الأكاديمية السنّية", en: "Dental academy" }, locale)}
+        </h2>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+          {ACADEMY_NAV.map((a, i) => {
+            const Icon = a.Icon;
+            return (
+              <button
+                key={i}
+                type="button"
+                onClick={() => onOpenSection(a.view)}
+                className="group flex flex-col items-start gap-2 rounded-xl border border-border bg-card p-4 text-start transition-colors hover:border-sky-400 hover:bg-sky-400/5"
+              >
+                <span className="flex size-10 items-center justify-center rounded-lg bg-sky-500/10 text-sky-600 dark:text-sky-400">
+                  <Icon className="size-5" strokeWidth={1.75} />
+                </span>
+                <span className="text-sm font-medium leading-tight">{triText(a.name, locale)}</span>
+              </button>
+            );
+          })}
         </div>
       </section>
     </div>
