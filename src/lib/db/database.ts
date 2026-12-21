@@ -30,6 +30,11 @@ import type {
   AiChallenge,
   AiLetter,
   AiEnergyLog,
+  LearnAttempt,
+  LearnMistake,
+  LearnReviewItem,
+  LearnDailyRecord,
+  LearnStatSnapshot,
 } from "./types";
 import type { ImportedLessonRecord } from "@/lib/german/importSchema";
 
@@ -73,6 +78,12 @@ export class MaVieDatabase extends Dexie {
   aiChallenges!: Table<AiChallenge, string>;
   aiLetters!: Table<AiLetter, string>;
   aiEnergy!: Table<AiEnergyLog, string>;
+  // Shared Learning Engine — isolated, additive (v14). See types.ts.
+  learnAttempts!: Table<LearnAttempt, string>;
+  learnMistakes!: Table<LearnMistake, string>;
+  learnReviewItems!: Table<LearnReviewItem, string>;
+  learnDaily!: Table<LearnDailyRecord, string>;
+  learnStats!: Table<LearnStatSnapshot, string>;
 
   constructor() {
     super("mavie");
@@ -373,6 +384,51 @@ export class MaVieDatabase extends Dexie {
       aiLetters: "id, profileId, deliveryDate, updatedAt",
       aiEnergy: "id, profileId, date, [profileId+date], updatedAt",
       dentalCardReviews: "id, profileId, itemId, due, [profileId+itemId], updatedAt",
+    });
+
+    // v14 — Shared Learning Engine storage. ADDITIVE & ISOLATED: every v13
+    // store and its data are preserved byte-for-byte (the block above is
+    // copied verbatim), and ONLY five new, independent stores are introduced.
+    // Nothing here touches academy content, progress, SRS or sync; the engine
+    // writes only to these tables and reads the academies read-only.
+    this.version(14).stores({
+      tasks: "id, date, done, order, category, updatedAt",
+      outbox: "id, entity, entityId, synced, createdAt",
+      habits: "id, order, archived, updatedAt",
+      habitEntries: "id, habitId, date, [habitId+date]",
+      goals: "id, status, order, deadline, updatedAt",
+      milestones: "id, goalId, order",
+      journal: "id, date, mood, updatedAt",
+      events: "id, module, type, createdAt",
+      focusSessions: "id, date, createdAt, taskId",
+      germanLessonProgress: "id, completed, updatedAt",
+      germanVocabProgress: "id, box, due, updatedAt",
+      germanImportedLessons: "id, bookId, unitId, updatedAt",
+      germanTestResults: "id, lessonId, kind, createdAt",
+      germanMistakes: "id, lessonId, resolved, updatedAt",
+      germanNotes: "id, scope, updatedAt",
+      germanLessonMaterials: "id, lessonId, profileId, createdAt, [lessonId+profileId]",
+      fitnessWorkouts: "id, profileId, date, [profileId+date], done, type",
+      fitnessExercises: "id, profileId, name",
+      fitnessMeasurements: "id, profileId, date, [profileId+date]",
+      fitnessRecords: "id, profileId, exerciseName, date",
+      fitnessPhotos: "id, profileId, date, createdAt, [profileId+date]",
+      fitnessCoreStatus: "id, profileId, [profileId+exerciseKey]",
+      fitnessCoreLogs: "id, profileId, exerciseKey, date, createdAt",
+      scheduleActivities: "id, profileId, date, [profileId+date], seriesId, status, categoryKey",
+      scheduleTemplates: "id, profileId",
+      scheduleCategories: "id, profileId",
+      dentalItems: "id, profileId, section, category, favorite, createdAt, updatedAt, openedAt, [profileId+section]",
+      aiChallenges: "id, profileId, status, startDate, updatedAt",
+      aiLetters: "id, profileId, deliveryDate, updatedAt",
+      aiEnergy: "id, profileId, date, [profileId+date], updatedAt",
+      dentalCardReviews: "id, profileId, itemId, due, [profileId+itemId], updatedAt",
+      // New, isolated Shared Learning Engine stores (primary key: id):
+      learnAttempts: "id, profileId, domain, activity, createdAt, [profileId+domain]",
+      learnMistakes: "id, profileId, domain, reviewState, updatedAt, [profileId+domain]",
+      learnReviewItems: "id, profileId, domain, due, updatedAt, [profileId+domain]",
+      learnDaily: "id, profileId, domain, date, [profileId+domain]",
+      learnStats: "id, profileId, domain, periodKey, [profileId+domain]",
     });
   }
 }

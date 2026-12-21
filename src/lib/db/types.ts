@@ -623,3 +623,99 @@ export interface AiEnergyLog {
   createdAt: string;
   updatedAt: string;
 }
+
+/* ===================================================================== */
+/* Shared Learning Engine — ADDITIVE & ISOLATED (Phase 0).               */
+/*                                                                       */
+/* These records are the ONLY place the new learning features write.     */
+/* They never replace or reference-by-foreign-key the existing academy   */
+/* tables (germanLessonProgress / germanVocabProgress / germanTestResult */
+/* / germanMistake / dentalItems / dentalCardReviews …): those stay the  */
+/* source of truth and are read-only to the engine. Every record carries */
+/* a `domain` so German and Dental data never mix, and `sourceId` is an  */
+/* OPTIONAL, read-only pointer into static academy content (never a      */
+/* write target). None of these are added to `SyncEntity`/outbox: the    */
+/* engine's storage is deliberately local-only and isolated from the     */
+/* existing Supabase sync in Phase 0.                                    */
+/* ===================================================================== */
+
+/** The two independent learning domains. Never merged into one list. */
+export type LearnDomain = "german" | "dental";
+
+/** A single attempt the learner made in a new learning activity. */
+export interface LearnAttempt {
+  id: string;
+  profileId: string;
+  domain: LearnDomain;
+  /** Activity kind, e.g. "activeRecall" | "dailyChallenge" | "clinicalCase". */
+  activity: string;
+  /** Optional read-only pointer into existing academy content. */
+  sourceId?: string;
+  correct: 0 | 1;
+  score?: number;
+  total?: number;
+  /** Free-form per-activity detail (answers, timings…). Opaque to storage. */
+  detail?: unknown;
+  createdAt: string;
+}
+
+/** A NEW mistake record, independent from the existing `germanMistakes`. */
+export interface LearnMistake {
+  id: string;
+  profileId: string;
+  domain: LearnDomain;
+  sourceId?: string;
+  question: string;
+  given: string;
+  correct: string;
+  explanation?: string;
+  reviewState: "open" | "learning" | "mastered";
+  timesWrong: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/**
+ * An ADDITIVE spaced-repetition item for new engine content only. It does NOT
+ * touch the existing German Leitner SRS (`germanVocabProgress`) or the dental
+ * `dentalCardReviews` scheduler — those keep running unchanged.
+ */
+export interface LearnReviewItem {
+  id: string;
+  profileId: string;
+  domain: LearnDomain;
+  sourceId: string;
+  box: number; // Leitner-style, separate from the existing SRS systems
+  interval: number; // days
+  ease: number;
+  due: string; // YYYY-MM-DD
+  reps: number;
+  lapses: number;
+  lastReviewed?: string; // ISO
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** One day's Daily Challenge result (one record per domain+date). */
+export interface LearnDailyRecord {
+  id: string; // `${domain}:${date}`
+  profileId: string;
+  domain: LearnDomain;
+  date: string; // YYYY-MM-DD
+  score: number;
+  total: number;
+  completedAt?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** A cached analytics snapshot for Study Battle / progress (per period). */
+export interface LearnStatSnapshot {
+  id: string; // `${domain}:${periodKey}`
+  profileId: string;
+  domain: LearnDomain;
+  periodKey: string; // e.g. ISO week "2026-W51"
+  metrics: Record<string, number>;
+  createdAt: string;
+  updatedAt: string;
+}
