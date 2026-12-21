@@ -16,7 +16,6 @@ import {
   Pencil,
   Brain,
   RotateCcw,
-  Lightbulb,
 } from "lucide-react";
 import { Container } from "@/components/ui/Container";
 import { Badge } from "@/components/ui/Badge";
@@ -48,57 +47,11 @@ import {
 import { DENTAL_SECTIONS, DENTAL_CATEGORIES, sectionConfig } from "@/lib/dental/config";
 import type { DentalCategory, DentalFile, DentalItem, DentalSection } from "@/lib/db/types";
 import { cn } from "@/lib/utils";
-import { DentalFacts } from "./DentalFacts";
-import { factOfTheDay, triText, FACT_UI, CATEGORY_LABELS, DENTAL_FACTS } from "@/lib/dental/facts";
-import { AcademyModule } from "./AcademyModule";
-import { ClinicalCases, ExamPrep } from "./ClinicalCasesExam";
-import { DentalDocuments } from "./DentalDocuments";
-import { ACADEMY_MODULES, type AcademyKey } from "@/lib/dental/academy";
-import type { Tri } from "@/lib/dental/academy/types";
-import {
-  GraduationCap,
-  Stethoscope,
-  ClipboardList,
-  ClipboardCheck,
-  Pill,
-  Wrench,
-  Layers,
-  ScanLine,
-  Library as LibraryIcon,
-  Award,
-} from "lucide-react";
-
 type View =
   | { type: "home" }
   | { type: "section"; section: DentalSection }
   | { type: "favorites" }
-  | { type: "facts" }
-  | { type: "academy"; module: AcademyKey }
-  | { type: "cases" }
-  | { type: "exam" }
-  | { type: "documents" }
   | { type: "search" };
-
-/** Academy library entries shown on the home grid (title + icon + target view). */
-const ACADEMY_NAV: { view: View; name: Tri; Icon: typeof GraduationCap }[] = [
-  { view: { type: "academy", module: "specialties" }, name: ACADEMY_MODULES.specialties.name, Icon: GraduationCap },
-  { view: { type: "cases" }, name: { fr: "Cas cliniques", ar: "حالات سريرية", en: "Clinical cases" }, Icon: Stethoscope },
-  { view: { type: "academy", module: "protocols" }, name: ACADEMY_MODULES.protocols.name, Icon: ClipboardList },
-  { view: { type: "academy", module: "pharmacology" }, name: ACADEMY_MODULES.pharmacology.name, Icon: Pill },
-  { view: { type: "academy", module: "instruments" }, name: ACADEMY_MODULES.instruments.name, Icon: Wrench },
-  { view: { type: "academy", module: "materials" }, name: ACADEMY_MODULES.materials.name, Icon: Layers },
-  { view: { type: "documents" }, name: { fr: "Documents médicaux", ar: "وثائق طبية", en: "Medical documents" }, Icon: FileText },
-  { view: { type: "academy", module: "radiology" }, name: ACADEMY_MODULES.radiology.name, Icon: ScanLine },
-  { view: { type: "exam" }, name: { fr: "Préparation examens", ar: "تحضير الامتحانات", en: "Exam prep" }, Icon: ClipboardCheck },
-  { view: { type: "academy", module: "library" }, name: ACADEMY_MODULES.library.name, Icon: LibraryIcon },
-  { view: { type: "academy", module: "formations" }, name: ACADEMY_MODULES.formations.name, Icon: Award },
-];
-
-const ACADEMY_TITLES: Record<string, Tri> = {
-  cases: { fr: "Cas cliniques", ar: "حالات سريرية", en: "Clinical cases" },
-  exam: { fr: "Préparation examens", ar: "تحضير الامتحانات", en: "Exam prep" },
-  documents: { fr: "Documents médicaux", ar: "وثائق طبية", en: "Medical documents" },
-};
 
 interface Draft {
   id?: string;
@@ -132,7 +85,7 @@ function emptyDraft(section: DentalSection): Draft {
 }
 
 export function DentalAcademyView() {
-  const { dict, locale } = useLanguage();
+  const { dict } = useLanguage();
   const d = dict.dental;
   const [view, setView] = useState<View>({ type: "home" });
   const [query, setQuery] = useState("");
@@ -168,15 +121,9 @@ export function DentalAcademyView() {
                 ? d.sections[view.section]
                 : view.type === "favorites"
                   ? d.sections.favorites
-                  : view.type === "facts"
-                    ? triText(FACT_UI.title, locale)
-                    : view.type === "academy"
-                      ? triText(ACADEMY_MODULES[view.module].name, locale)
-                      : view.type === "cases" || view.type === "exam" || view.type === "documents"
-                        ? triText(ACADEMY_TITLES[view.type], locale)
-                        : view.type === "search"
-                          ? d.smartSearch
-                          : d.title}
+                  : view.type === "search"
+                    ? d.smartSearch
+                    : d.title}
             </h1>
             {view.type === "home" && <p className="mt-1 text-sm text-muted-foreground">{d.subtitle}</p>}
           </div>
@@ -210,11 +157,6 @@ export function DentalAcademyView() {
       {view.type === "search" && <SearchResults query={query} onOpenItem={openItem} />}
       {view.type === "favorites" && <FavoritesList onOpenItem={openItem} />}
       {view.type === "section" && <SectionList section={view.section} onOpenItem={openItem} />}
-      {view.type === "facts" && <DentalFacts />}
-      {view.type === "academy" && <AcademyModule mod={ACADEMY_MODULES[view.module]} />}
-      {view.type === "cases" && <ClinicalCases />}
-      {view.type === "exam" && <ExamPrep />}
-      {view.type === "documents" && <DentalDocuments />}
 
       {editor && <ItemEditor initial={editor} onClose={() => setEditor(null)} />}
     </Container>
@@ -232,30 +174,13 @@ function HomeView({
   onOpenSection: (v: View) => void;
   onOpenItem: (item: DentalItem) => void;
 }) {
-  const { dict, locale } = useLanguage();
+  const { dict } = useLanguage();
   const d = dict.dental;
   const cont = useDentalContinue(3);
   const recent = useDentalRecent(6);
-  const now = useNow();
-  const fact = factOfTheDay(toDateKey(now ?? new Date()));
 
   return (
     <div className="space-y-6">
-      {/* Fact of the day */}
-      <button
-        type="button"
-        onClick={() => onOpenSection({ type: "facts" })}
-        className="block w-full rounded-xl border border-sky-500/30 bg-sky-500/5 p-4 text-start transition-colors hover:bg-sky-500/10"
-      >
-        <span className="flex items-center gap-2 text-sky-600 dark:text-sky-400">
-          <Lightbulb className="size-4" strokeWidth={2} />
-          <span className="text-xs font-semibold">{triText(FACT_UI.factOfDay, locale)}</span>
-          <span className="ms-auto text-[11px] text-sky-700/80 dark:text-sky-300/80">{triText(CATEGORY_LABELS[fact.category], locale)}</span>
-        </span>
-        <p className="mt-1.5 text-sm font-medium leading-snug">{triText(fact.title, locale)}</p>
-        <p className="mt-0.5 line-clamp-2 text-xs text-muted-foreground">{triText(fact.body, locale)}</p>
-      </button>
-
       {/* Continue learning */}
       {cont && cont.length > 0 && (
         <section className="space-y-2">
@@ -317,43 +242,6 @@ function HomeView({
             <span className="text-sm font-medium leading-tight">{d.sections.favorites}</span>
             <span className="text-xs text-muted-foreground">{counts?.favorites ?? 0}</span>
           </button>
-          {/* Did you know? */}
-          <button
-            type="button"
-            onClick={() => onOpenSection({ type: "facts" })}
-            className="group flex flex-col items-start gap-2 rounded-xl border border-border bg-card p-4 text-start transition-colors hover:border-sky-400 hover:bg-sky-400/5"
-          >
-            <span className="flex size-10 items-center justify-center rounded-lg bg-sky-400/15 text-sky-500">
-              <Lightbulb className="size-5" strokeWidth={1.75} />
-            </span>
-            <span className="text-sm font-medium leading-tight">{triText(FACT_UI.title, locale)}</span>
-            <span className="text-xs text-muted-foreground">{DENTAL_FACTS.length}</span>
-          </button>
-        </div>
-      </section>
-
-      {/* Academy library */}
-      <section className="space-y-2">
-        <h2 className="text-sm font-semibold text-muted-foreground">
-          {triText({ fr: "Académie dentaire", ar: "الأكاديمية السنّية", en: "Dental academy" }, locale)}
-        </h2>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-          {ACADEMY_NAV.map((a, i) => {
-            const Icon = a.Icon;
-            return (
-              <button
-                key={i}
-                type="button"
-                onClick={() => onOpenSection(a.view)}
-                className="group flex flex-col items-start gap-2 rounded-xl border border-border bg-card p-4 text-start transition-colors hover:border-sky-400 hover:bg-sky-400/5"
-              >
-                <span className="flex size-10 items-center justify-center rounded-lg bg-sky-500/10 text-sky-600 dark:text-sky-400">
-                  <Icon className="size-5" strokeWidth={1.75} />
-                </span>
-                <span className="text-sm font-medium leading-tight">{triText(a.name, locale)}</span>
-              </button>
-            );
-          })}
         </div>
       </section>
     </div>

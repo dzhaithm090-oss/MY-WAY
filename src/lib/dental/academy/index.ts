@@ -1,4 +1,6 @@
 import { SPECIALTIES } from "./specialties";
+import { ENDODONTICS } from "./endodontics";
+import { FIXED_PROSTHO } from "./fixedprostho";
 import { PROTOCOLS } from "./protocols";
 import { PHARMACOLOGY } from "./pharmacology";
 import { INSTRUMENTS, MATERIALS } from "./equipment";
@@ -8,6 +10,8 @@ import type { AcademyModule } from "./types";
 /** Modules served by the generic AcademyModule renderer. */
 export const ACADEMY_MODULES = {
   specialties: SPECIALTIES,
+  endodontics: ENDODONTICS,
+  "fixed-prostho": FIXED_PROSTHO,
   protocols: PROTOCOLS,
   pharmacology: PHARMACOLOGY,
   instruments: INSTRUMENTS,
@@ -20,5 +24,5 @@ export const ACADEMY_MODULES = {
 export type AcademyKey = keyof typeof ACADEMY_MODULES;
 
 export { CLINICAL_CASES, EXAM_MCQS } from "./cases";
-export { DOC_TEMPLATES } from "./documents";
+export { DOC_LESSONS, DOC_GROUPS } from "./documents";
 export type { AcademyModule } from "./types";

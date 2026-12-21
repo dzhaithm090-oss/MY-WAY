@@ -1,8 +1,11 @@
 import { describe, it, expect } from "vitest";
-import { ACADEMY_MODULES, CLINICAL_CASES, EXAM_MCQS, DOC_TEMPLATES } from "./index";
+import { ACADEMY_MODULES, CLINICAL_CASES, EXAM_MCQS, DOC_LESSONS, DOC_GROUPS } from "./index";
 import { SPECIALTIES } from "./specialties";
+import { ENDODONTICS } from "./endodontics";
+import { FIXED_PROSTHO } from "./fixedprostho";
 import { PROTOCOLS } from "./protocols";
 import { entryMatches, triText, type Entry, type Tri } from "./types";
+import type { DocLesson } from "./documents";
 
 const ARABIC = /[\u0600-\u06FF]/;
 
@@ -15,6 +18,17 @@ function frStrings(e: Entry): string[] {
     if (b.body) out.push(b.body.fr);
     for (const bu of b.bullets ?? []) out.push(bu.fr);
   }
+  return out;
+}
+
+/** All French-designated strings of a document lesson (model.fr included). */
+function docFrStrings(d: DocLesson): string[] {
+  const out: string[] = [d.title.fr, d.scenario.fr, d.model.fr];
+  const L = d.learn;
+  out.push(L.purpose.fr, L.whenUsed.fr, L.whoWrites.fr);
+  for (const arr of [L.components, L.order, L.mistakes, L.terminology]) for (const x of arr) out.push(x.fr);
+  for (const f of d.fields) out.push(f.label.fr, f.hint.fr);
+  for (const s of d.safety ?? []) out.push(s.fr);
   return out;
 }
 
@@ -48,9 +62,16 @@ describe("academy modules integrity", () => {
     expect(new Set(all).size).toBe(all.length);
   });
 
-  it("ships 16 specialties and 12 protocols", () => {
+  it("ships the expected module sizes", () => {
     expect(SPECIALTIES.entries.length).toBe(16);
     expect(PROTOCOLS.entries.length).toBe(12);
+    expect(ENDODONTICS.entries.length).toBe(21);
+    expect(FIXED_PROSTHO.entries.length).toBe(21);
+  });
+
+  it("the deep curricula are registered and keyed", () => {
+    expect(ACADEMY_MODULES.endodontics).toBe(ENDODONTICS);
+    expect(ACADEMY_MODULES["fixed-prostho"]).toBe(FIXED_PROSTHO);
   });
 
   it("entries whose module declares groups use a declared group key", () => {
@@ -83,16 +104,40 @@ describe("clinical cases & exam", () => {
   });
 });
 
-describe("document templates", () => {
-  it("every {{placeholder}} in the body maps to a declared field (fr & ar)", () => {
-    for (const d of DOC_TEMPLATES) {
-      const fieldKeys = new Set(d.fields.map((f) => f.key));
-      for (const body of [d.body.fr, d.body.ar]) {
-        const used = [...body.matchAll(/\{\{(\w+)\}\}/g)].map((m) => m[1]);
-        expect(used.length).toBeGreaterThan(0);
-        for (const k of used) expect(fieldKeys.has(k)).toBe(true);
+describe("document learning module (educational only)", () => {
+  it("has 13 lessons with unique ids and valid groups", () => {
+    expect(DOC_LESSONS.length).toBe(13);
+    const ids = new Set(DOC_LESSONS.map((d) => d.id));
+    expect(ids.size).toBe(DOC_LESSONS.length);
+    const groups = new Set(DOC_GROUPS.map((g) => g.key));
+    for (const d of DOC_LESSONS) expect(groups.has(d.group)).toBe(true);
+  });
+
+  it("every lesson carries a complete LEARN / MODEL / PRACTICE structure", () => {
+    for (const d of DOC_LESSONS) {
+      expect(hasTri(d.title)).toBe(true);
+      expect(hasTri(d.scenario)).toBe(true);
+      const L = d.learn;
+      for (const tri of [L.purpose, L.whenUsed, L.whoWrites]) expect(hasTri(tri)).toBe(true);
+      for (const arr of [L.components, L.order, L.mistakes, L.terminology]) expect(arr.length).toBeGreaterThan(0);
+      expect(d.fields.length).toBeGreaterThan(0);
+      for (const f of d.fields) {
+        expect(hasTri(f.label)).toBe(true);
+        expect(hasTri(f.hint)).toBe(true);
       }
+      expect(d.model.fr.length).toBeGreaterThan(0);
+      expect(d.model.ar.length).toBeGreaterThan(0);
     }
+  });
+
+  it("prescription lessons include medication safety checks", () => {
+    for (const d of DOC_LESSONS.filter((x) => x.group === "prescription")) {
+      expect((d.safety ?? []).length).toBeGreaterThan(0);
+    }
+  });
+
+  it("French strings of documents never contain Arabic (no language mixing)", () => {
+    for (const d of DOC_LESSONS) for (const s of docFrStrings(d)) expect(ARABIC.test(s)).toBe(false);
   });
 });
 

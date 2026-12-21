@@ -142,7 +142,7 @@ export function ClinicalCases() {
         <McqCard
           mcq={open.question}
           tr={tr}
-          onAnswered={() => { setAnswered(true); done.toggle(open.id); }}
+          onAnswered={() => { setAnswered(true); if (!done.has(open.id)) done.toggle(open.id); }}
         />
         {answered && !showPlan && (
           <Button size="sm" variant="outline" onClick={() => setShowPlan(true)}>{tr(UI.revealPlan)}</Button>
