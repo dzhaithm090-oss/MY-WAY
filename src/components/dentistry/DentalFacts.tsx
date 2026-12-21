@@ -5,7 +5,7 @@ import { Lightbulb, Shuffle, Star, Search } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { cn } from "@/lib/utils";
-import { useLanguage } from "@/components/providers/LanguageProvider";
+import { useExplainLocale } from "@/components/providers/ExplanationLanguageProvider";
 import {
   DENTAL_FACTS,
   FACT_CATEGORIES,
@@ -47,7 +47,7 @@ function useFactFavorites() {
 }
 
 export function DentalFacts() {
-  const { locale } = useLanguage();
+  const { explainLocale: locale } = useExplainLocale();
   const tr = useCallback((t: { fr: string; ar: string; en: string }) => triText(t, locale), [locale]);
   const { favs, toggle } = useFactFavorites();
 

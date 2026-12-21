@@ -5,7 +5,7 @@ import { ArrowLeft, CheckCircle2, XCircle, Stethoscope, ClipboardList } from "lu
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { cn } from "@/lib/utils";
-import { useLanguage } from "@/components/providers/LanguageProvider";
+import { useExplainLocale } from "@/components/providers/ExplanationLanguageProvider";
 import { useLocalSet } from "@/hooks/useLocalSet";
 import { triText } from "@/lib/dental/facts";
 import { CLINICAL_CASES, EXAM_MCQS } from "@/lib/dental/academy";
@@ -122,7 +122,7 @@ function McqCard({ mcq, tr, onAnswered }: { mcq: Mcq; tr: TrFn; onAnswered?: (co
 /* ----------------------------- clinical cases ----------------------------- */
 
 export function ClinicalCases() {
-  const { locale } = useLanguage();
+  const { explainLocale: locale } = useExplainLocale();
   const tr: TrFn = (t) => triText(t, locale);
   const done = useLocalSet("mavie.dental.cases.done");
   const [open, setOpen] = useState<ClinicalCase | null>(null);
@@ -186,7 +186,7 @@ export function ClinicalCases() {
 /* -------------------------------- exam prep -------------------------------- */
 
 export function ExamPrep() {
-  const { locale } = useLanguage();
+  const { explainLocale: locale } = useExplainLocale();
   const tr: TrFn = (t) => triText(t, locale);
   const [group, setGroup] = useState<string>("all");
   const [results, setResults] = useState<Record<string, boolean>>({});

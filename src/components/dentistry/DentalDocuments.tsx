@@ -5,7 +5,7 @@ import { ArrowLeft, FileText, BookOpen, ClipboardList, PenLine, Save, Eye, EyeOf
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { cn } from "@/lib/utils";
-import { useLanguage } from "@/components/providers/LanguageProvider";
+import { useExplainLocale } from "@/components/providers/ExplanationLanguageProvider";
 import { triText } from "@/lib/dental/facts";
 import { DOC_LESSONS, DOC_GROUPS } from "@/lib/dental/academy";
 import type { DocLesson } from "@/lib/dental/academy/documents";
@@ -47,7 +47,7 @@ const UI = {
 };
 
 export function DentalDocuments() {
-  const { locale } = useLanguage();
+  const { explainLocale: locale } = useExplainLocale();
   const tr = (t: Tri) => triText(t, locale);
   const [open, setOpen] = useState<DocLesson | null>(null);
   const [group, setGroup] = useState<string>("all");

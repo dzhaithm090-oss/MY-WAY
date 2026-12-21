@@ -20,7 +20,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const t = useTranslation();
 
   return (
-    <div className="flex min-h-dvh">
+    <div className="flex h-dvh overflow-hidden">
       <Sidebar />
 
       {/* Mobile drawer */}
@@ -50,11 +50,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       )}
 
-      <div className="flex min-w-0 flex-1 flex-col overflow-x-hidden">
+      <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden">
         <Topbar onOpenMenu={() => setMobileOpen(true)} />
-        {/* Extra bottom padding on mobile clears the fixed bottom nav; desktop
+        {/* Only the main content scrolls; the sidebar and top bar stay fixed.
+            overscroll-contain prevents scroll chaining / double-scroll on iOS.
+            Extra bottom padding on mobile clears the fixed bottom nav; desktop
             has no bottom bar so only the safe-area inset applies. */}
-        <main className="flex-1 pb-[calc(4.5rem+env(safe-area-inset-bottom))] lg:pb-[env(safe-area-inset-bottom)]">
+        <main className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain pb-[calc(4.5rem+env(safe-area-inset-bottom))] lg:pb-[env(safe-area-inset-bottom)]">
           {children}
         </main>
       </div>

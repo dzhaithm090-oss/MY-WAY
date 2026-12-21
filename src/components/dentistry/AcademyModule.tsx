@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { Search, Star, ArrowLeft, BookOpen } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { cn } from "@/lib/utils";
-import { useLanguage } from "@/components/providers/LanguageProvider";
+import { useExplainLocale } from "@/components/providers/ExplanationLanguageProvider";
 import { useLocalSet } from "@/hooks/useLocalSet";
 import { entryMatches, triText, type AcademyModule as Mod, type Entry } from "@/lib/dental/academy/types";
 
@@ -19,7 +19,7 @@ const UI = {
 
 /** Generic list + detail renderer shared by most academy modules. */
 export function AcademyModule({ mod }: { mod: Mod }) {
-  const { locale } = useLanguage();
+  const { explainLocale: locale } = useExplainLocale();
   const tr = (t: { fr: string; ar: string; en: string }) => triText(t, locale);
   const favs = useLocalSet(`mavie.dental.fav.${mod.key}`);
   const [query, setQuery] = useState("");

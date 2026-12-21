@@ -19,8 +19,9 @@ import {
   FileText,
 } from "lucide-react";
 import { Container } from "@/components/ui/Container";
-import { useLanguage } from "@/components/providers/LanguageProvider";
+import { useExplainLocale } from "@/components/providers/ExplanationLanguageProvider";
 import { useAssistantContext } from "@/components/providers/AssistantProvider";
+import { ExplanationLanguageBar } from "./ExplanationLanguageBar";
 import { useNow } from "@/lib/datetime";
 import { toDateKey } from "@/lib/dates";
 import { factOfTheDay, triText, FACT_UI, CATEGORY_LABELS, DENTAL_FACTS } from "@/lib/dental/facts";
@@ -80,7 +81,7 @@ function titleOf(view: View): Tri {
 }
 
 export function DentalAcademyEducationView() {
-  const { locale } = useLanguage();
+  const { explainLocale: locale, explainDir } = useExplainLocale();
   const [view, setView] = useState<View>({ type: "home" });
   useAssistantContext({ module: "dentistry", data: { view: view.type } });
 
@@ -105,12 +106,17 @@ export function DentalAcademyEducationView() {
         </div>
       </div>
 
-      {view.type === "home" && <Home locale={locale} onOpen={setView} />}
-      {view.type === "facts" && <DentalFacts />}
-      {view.type === "module" && <AcademyModule mod={ACADEMY_MODULES[view.key]} />}
-      {view.type === "cases" && <ClinicalCases />}
-      {view.type === "exam" && <ExamPrep />}
-      {view.type === "documents" && <DentalDocuments />}
+      {/* Content region: explanations follow the chosen explanation language
+          (direction included), independent of the app interface language. */}
+      <div dir={explainDir} className="space-y-4">
+        <ExplanationLanguageBar />
+        {view.type === "home" && <Home locale={locale} onOpen={setView} />}
+        {view.type === "facts" && <DentalFacts />}
+        {view.type === "module" && <AcademyModule mod={ACADEMY_MODULES[view.key]} />}
+        {view.type === "cases" && <ClinicalCases />}
+        {view.type === "exam" && <ExamPrep />}
+        {view.type === "documents" && <DentalDocuments />}
+      </div>
     </Container>
   );
 }

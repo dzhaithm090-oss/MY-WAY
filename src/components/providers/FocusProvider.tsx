@@ -15,8 +15,6 @@ import {
   start as startTimer,
   pause as pauseTimer,
   reset as resetTimer,
-  tick,
-  isElapsed,
   advance,
   phaseSeconds,
   type PomodoroSettings,
@@ -25,7 +23,6 @@ import {
 import {
   TIMER_STORAGE_KEY,
   toSnapshot,
-  restoreState,
   parseSnapshot,
 } from "@/lib/focus/persistence";
 import { primeAudio, playChime } from "@/lib/focus/sound";
@@ -33,6 +30,8 @@ import { logFocusSession } from "@/lib/repositories/focusRepository";
 import { nowIso } from "@/lib/db/ids";
 
 const SETTINGS_KEY = "mavie.focus.settings";
+/** Absolute epoch-ms at which the current RUNNING phase ends (source of truth). */
+const ENDS_AT_KEY = "mavie.focus.endsAt";
 
 export interface FocusTask {
   id: string;
@@ -56,21 +55,93 @@ interface FocusTimerValue {
 const FocusCtx = createContext<FocusTimerValue | null>(null);
 
 /**
- * Holds the Pomodoro session at app level so it SURVIVES navigation — the user
- * can leave Focus Mode and come back without losing the running timer. Owns the
- * 1-second ticker, persists settings, and logs a session when a focus phase
- * completes (which flows into History + achievements).
+ * Holds the Pomodoro session at app level so it SURVIVES navigation.
+ *
+ * Time is computed from an ABSOLUTE end timestamp (endsAtRef), never from
+ * accumulated 1-second ticks — so screen-off, app-switching, throttled
+ * background tabs, reloads and full restarts all stay accurate. The interval
+ * and the Page Visibility / lifecycle events only RESYNC against the wall clock
+ * (`syncNow`); they never drive the countdown. On resync, any phase(s) that
+ * fully elapsed while away are caught up and auto-transitioned per settings,
+ * and each completed focus phase is logged exactly once (no double counting).
  */
 export function FocusProvider({ children }: { children: React.ReactNode }) {
   const [settings, setSettings] = useState<PomodoroSettings>(DEFAULT_SETTINGS);
   const [state, setState] = useState<PomodoroState>(() => initialState(DEFAULT_SETTINGS));
   const [task, setTask] = useState<FocusTask | null>(null);
 
+  const stateRef = useRef<PomodoroState>(state);
+  const settingsRef = useRef<PomodoroSettings>(settings);
+  const taskRef = useRef<FocusTask | null>(task);
   const phaseStartRef = useRef<string | null>(null);
-  const lockRef = useRef(false);
+  const endsAtRef = useRef<number | null>(null);
 
-  // Mount-time hydrate from storage: settings AND the live timer, so a running
-  // session survives a full page reload. (Same hydrate pattern as LanguageProvider.)
+  // Keep refs in step with state (also set synchronously in commit/handlers).
+  useEffect(() => { stateRef.current = state; }, [state]);
+  useEffect(() => { settingsRef.current = settings; }, [settings]);
+  useEffect(() => { taskRef.current = task; }, [task]);
+
+  const commit = useCallback((next: PomodoroState) => {
+    stateRef.current = next;
+    setState(next);
+  }, []);
+
+  /**
+   * Recompute the timer against the real clock `now`. Fast path while counting
+   * down; otherwise advance through every phase whose end has passed.
+   */
+  const syncNow = useCallback((now: number) => {
+    const set = settingsRef.current;
+    let cur = stateRef.current;
+    let ends: number | null = endsAtRef.current;
+    if (!cur.running || ends == null) return;
+
+    if (now < ends) {
+      const remaining = Math.max(1, Math.ceil((ends - now) / 1000));
+      if (remaining !== cur.remaining) commit({ ...cur, remaining });
+      return;
+    }
+
+    let chime = false;
+    let phaseStart = phaseStartRef.current;
+    let guard = 0;
+    while (cur.running && ends != null && now >= ends && guard < 10_000) {
+      guard++;
+      const boundaryMs: number = ends;
+      if (cur.phase === "focus") {
+        const startedAt = phaseStart ?? new Date(boundaryMs - set.focusMinutes * 60_000).toISOString();
+        void logFocusSession({
+          minutes: set.focusMinutes,
+          startedAt,
+          endedAt: new Date(boundaryMs).toISOString(),
+          taskId: taskRef.current?.id,
+          taskTitle: taskRef.current?.title,
+        });
+      }
+      chime = true;
+      const { next } = advance(cur, set);
+      cur = next;
+      if (next.running) {
+        // The next phase begins exactly at the previous boundary.
+        phaseStart = next.phase === "focus" ? new Date(boundaryMs).toISOString() : null;
+        ends = boundaryMs + phaseSeconds(next.phase, set) * 1000;
+      } else {
+        phaseStart = null;
+        ends = null;
+      }
+    }
+
+    endsAtRef.current = ends;
+    phaseStartRef.current = phaseStart;
+    if (cur.running && ends != null) {
+      cur = { ...cur, remaining: Math.max(1, Math.ceil((ends - now) / 1000)) };
+    }
+    commit(cur);
+    if (chime && set.sound) playChime();
+  }, [commit]);
+
+  // Mount-time hydrate: settings + the live timer. A running timer is caught up
+  // against the wall clock so time that passed while away is accounted for.
   useEffect(() => {
     let loaded = DEFAULT_SETTINGS;
     try {
@@ -83,104 +154,145 @@ export function FocusProvider({ children }: { children: React.ReactNode }) {
     } catch {
       /* ignore malformed settings */
     }
+    settingsRef.current = loaded;
 
     const snap = parseSnapshot(window.localStorage.getItem(TIMER_STORAGE_KEY));
     if (snap) {
       phaseStartRef.current = snap.phaseStart;
-      setState(restoreState(snap, Date.now()));
+      const base: PomodoroState = {
+        phase: snap.phase,
+        running: snap.running,
+        remaining: snap.remaining,
+        completedFocus: snap.completedFocus,
+      };
+      if (snap.running) {
+        let ends: number | null = null;
+        try {
+          const e = window.localStorage.getItem(ENDS_AT_KEY);
+          const n = e == null ? NaN : Number(e);
+          if (Number.isFinite(n)) ends = n;
+        } catch {
+          /* ignore */
+        }
+        // Legacy/missing: reconstruct from when the snapshot was last saved.
+        if (ends == null) ends = snap.savedAt + snap.remaining * 1000;
+        endsAtRef.current = ends;
+        stateRef.current = base;
+        setState(base);
+        syncNow(Date.now());
+      } else {
+        endsAtRef.current = null;
+        stateRef.current = base;
+        setState(base);
+      }
     } else {
-      setState(initialState(loaded));
+      const init = initialState(loaded);
+      stateRef.current = init;
+      setState(init);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Persist the live timer on every change (incl. ticks) so a reload resumes it.
+  // Persist the live timer (and its absolute end) on every change.
   useEffect(() => {
     try {
       window.localStorage.setItem(
         TIMER_STORAGE_KEY,
         JSON.stringify(toSnapshot(state, phaseStartRef.current, Date.now())),
       );
+      if (state.running && endsAtRef.current != null) {
+        window.localStorage.setItem(ENDS_AT_KEY, String(endsAtRef.current));
+      } else {
+        window.localStorage.removeItem(ENDS_AT_KEY);
+      }
     } catch {
       /* ignore */
     }
   }, [state]);
 
-  const updateSettings = useCallback((patch: Partial<PomodoroSettings>) => {
-    setSettings((prev) => {
-      const next = normalizeSettings({ ...prev, ...patch });
-      try {
-        window.localStorage.setItem(SETTINGS_KEY, JSON.stringify(next));
-      } catch {
-        /* ignore */
-      }
-      // Reflect new durations only when idle, never mid-session.
-      setState((st) => (st.running ? st : initialState(next)));
-      return next;
-    });
-  }, []);
-
-  // 1-second ticker while running.
+  // 1-second RESYNC while running (not a countdown driver).
   useEffect(() => {
     if (!state.running) return;
-    const id = setInterval(() => setState((s) => tick(s)), 1000);
+    const id = setInterval(() => syncNow(Date.now()), 1000);
     return () => clearInterval(id);
-  }, [state.running]);
+  }, [state.running, syncNow]);
 
-  // Phase completion: log a finished focus session, then auto-transition.
+  // Resync the moment the app/tab becomes visible or regains focus.
   useEffect(() => {
-    if (!state.running || !isElapsed(state)) {
-      lockRef.current = false;
-      return;
-    }
-    if (lockRef.current) return;
-    lockRef.current = true;
+    const wake = () => syncNow(Date.now());
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") wake();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("focus", wake);
+    window.addEventListener("pageshow", wake);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("focus", wake);
+      window.removeEventListener("pageshow", wake);
+    };
+  }, [syncNow]);
 
-    // Optional phase-end chime.
-    if (settings.sound) playChime();
-
-    if (state.phase === "focus") {
-      const startedAt =
-        phaseStartRef.current ??
-        new Date(Date.now() - settings.focusMinutes * 60_000).toISOString();
-      void logFocusSession({
-        minutes: settings.focusMinutes,
-        startedAt,
-        endedAt: nowIso(),
-        taskId: task?.id,
-        taskTitle: task?.title,
+  const updateSettings = useCallback(
+    (patch: Partial<PomodoroSettings>) => {
+      setSettings((prev) => {
+        const next = normalizeSettings({ ...prev, ...patch });
+        settingsRef.current = next;
+        try {
+          window.localStorage.setItem(SETTINGS_KEY, JSON.stringify(next));
+        } catch {
+          /* ignore */
+        }
+        // Reflect new durations only when idle, never mid-session.
+        if (!stateRef.current.running) {
+          endsAtRef.current = null;
+          phaseStartRef.current = null;
+          commit(initialState(next));
+        }
+        return next;
       });
-    }
-
-    setState((s) => {
-      const { next } = advance(s, settings);
-      phaseStartRef.current = next.phase === "focus" && next.running ? nowIso() : null;
-      return next;
-    });
-  }, [state, settings, task]);
+    },
+    [commit],
+  );
 
   const start = useCallback(() => {
     primeAudio(); // unlock audio from this user gesture (for later auto-chimes)
-    setState((s) => {
-      if (s.phase === "focus" && !phaseStartRef.current) phaseStartRef.current = nowIso();
-      return startTimer(s);
-    });
-  }, []);
+    const s = stateRef.current;
+    if (s.running) return;
+    endsAtRef.current = Date.now() + s.remaining * 1000;
+    if (s.phase === "focus" && !phaseStartRef.current) phaseStartRef.current = nowIso();
+    commit(startTimer(s));
+  }, [commit]);
 
-  const pause = useCallback(() => setState((s) => pauseTimer(s)), []);
+  const pause = useCallback(() => {
+    const s = stateRef.current;
+    if (!s.running) return;
+    const remaining =
+      endsAtRef.current != null
+        ? Math.max(0, Math.ceil((endsAtRef.current - Date.now()) / 1000))
+        : s.remaining;
+    endsAtRef.current = null;
+    commit({ ...pauseTimer(s), remaining });
+  }, [commit]);
 
   const reset = useCallback(() => {
     phaseStartRef.current = null;
-    lockRef.current = false;
-    setState(resetTimer(settings));
-  }, [settings]);
+    endsAtRef.current = null;
+    commit(resetTimer(settingsRef.current));
+  }, [commit]);
 
   const skip = useCallback(() => {
-    setState((s) => {
-      const { next } = advance(s, settings);
-      phaseStartRef.current = next.phase === "focus" && next.running ? nowIso() : null;
-      return next;
-    });
-  }, [settings]);
+    const set = settingsRef.current;
+    const { next } = advance(stateRef.current, set);
+    if (next.running) {
+      endsAtRef.current = Date.now() + phaseSeconds(next.phase, set) * 1000;
+      phaseStartRef.current = next.phase === "focus" ? nowIso() : null;
+    } else {
+      endsAtRef.current = null;
+      phaseStartRef.current = null;
+    }
+    commit(next);
+  }, [commit]);
 
   const value: FocusTimerValue = {
     settings,

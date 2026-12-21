@@ -1,6 +1,7 @@
 "use client";
 
 import { LanguageProvider } from "./LanguageProvider";
+import { ExplanationLanguageProvider } from "./ExplanationLanguageProvider";
 import { ThemeProvider } from "./ThemeProvider";
 import { UserProfileProvider } from "./UserProfileProvider";
 import { AchievementsProvider } from "./AchievementsProvider";
@@ -16,6 +17,7 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
   return (
     <ThemeProvider>
       <LanguageProvider>
+       <ExplanationLanguageProvider>
         <AuthProvider>
           <SplashScreen />
           <ServiceWorkerManager />
@@ -29,6 +31,7 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
             </UserProfileProvider>
           </AuthGate>
         </AuthProvider>
+       </ExplanationLanguageProvider>
       </LanguageProvider>
     </ThemeProvider>
   );
