@@ -136,6 +136,31 @@ export function CurriculumLessonView({ lessonId }: { lessonId: string }) {
 
   return (
     <Container className="max-w-3xl space-y-6 py-6">
+      {/* Explanation-language switcher — sticky so it stays visible from the top
+          of the lesson to the very end (vocab, grammar, dialogue, exercises,
+          test). It is the SAME control (x/setX state), moved here — not a second
+          menu. Changing it re-renders explanations instantly; scroll position is
+          preserved (pure state change). The scroll container is <main>. */}
+      <div className="sticky top-0 z-20 -mx-4 flex flex-wrap items-center gap-2 border-b border-border bg-background/90 px-4 py-2 backdrop-blur sm:mx-0 sm:rounded-lg sm:border">
+        <span className="text-[11px] font-medium text-muted-foreground">{t.german.lessonView.explanationLang}</span>
+        <div className="ms-auto inline-flex overflow-hidden rounded-lg border border-border">
+          {EXP_LANGS.map((l) => (
+            <button
+              key={l}
+              type="button"
+              onClick={() => setX(l)}
+              aria-pressed={l === x}
+              className={cn(
+                "px-3 py-1 text-xs font-semibold transition-colors",
+                l === x ? "bg-accent text-accent-foreground" : "text-muted-foreground hover:bg-muted",
+              )}
+            >
+              {EXP_LABEL[l]}
+            </button>
+          ))}
+        </div>
+      </div>
+
       <Link href={backHref} className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
         <ArrowLeft className="size-4 rtl:-scale-x-100" strokeWidth={2} />
         {book.title[x]}
@@ -163,26 +188,6 @@ export function CurriculumLessonView({ lessonId }: { lessonId: string }) {
           </div>
           <h1 className="mt-2 text-2xl font-semibold tracking-tight">{lesson.title ? lesson.title.de : lessonId}</h1>
           {lesson.title && <p className="text-sm text-muted-foreground">{lesson.title[x]}</p>}
-        </div>
-
-        {/* Explanation-language switcher (German content never changes) */}
-        <div className="flex flex-col items-end gap-1">
-          <span className="text-[11px] text-muted-foreground">{t.german.lessonView.explanationLang}</span>
-          <div className="inline-flex overflow-hidden rounded-lg border border-border">
-            {EXP_LANGS.map((l) => (
-              <button
-                key={l}
-                type="button"
-                onClick={() => setX(l)}
-                className={cn(
-                  "px-3 py-1 text-xs font-semibold transition-colors",
-                  l === x ? "bg-accent text-accent-foreground" : "text-muted-foreground hover:bg-muted",
-                )}
-              >
-                {EXP_LABEL[l]}
-              </button>
-            ))}
-          </div>
         </div>
       </div>
 
