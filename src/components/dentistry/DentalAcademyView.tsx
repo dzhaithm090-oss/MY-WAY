@@ -16,6 +16,7 @@ import {
   Pencil,
   Brain,
   RotateCcw,
+  Lightbulb,
 } from "lucide-react";
 import { Container } from "@/components/ui/Container";
 import { Badge } from "@/components/ui/Badge";
@@ -47,11 +48,14 @@ import {
 import { DENTAL_SECTIONS, DENTAL_CATEGORIES, sectionConfig } from "@/lib/dental/config";
 import type { DentalCategory, DentalFile, DentalItem, DentalSection } from "@/lib/db/types";
 import { cn } from "@/lib/utils";
+import { DentalFacts } from "./DentalFacts";
+import { factOfTheDay, triText, FACT_UI, CATEGORY_LABELS, DENTAL_FACTS } from "@/lib/dental/facts";
 
 type View =
   | { type: "home" }
   | { type: "section"; section: DentalSection }
   | { type: "favorites" }
+  | { type: "facts" }
   | { type: "search" };
 
 interface Draft {
@@ -86,7 +90,7 @@ function emptyDraft(section: DentalSection): Draft {
 }
 
 export function DentalAcademyView() {
-  const { dict } = useLanguage();
+  const { dict, locale } = useLanguage();
   const d = dict.dental;
   const [view, setView] = useState<View>({ type: "home" });
   const [query, setQuery] = useState("");
@@ -122,9 +126,11 @@ export function DentalAcademyView() {
                 ? d.sections[view.section]
                 : view.type === "favorites"
                   ? d.sections.favorites
-                  : view.type === "search"
-                    ? d.smartSearch
-                    : d.title}
+                  : view.type === "facts"
+                    ? triText(FACT_UI.title, locale)
+                    : view.type === "search"
+                      ? d.smartSearch
+                      : d.title}
             </h1>
             {view.type === "home" && <p className="mt-1 text-sm text-muted-foreground">{d.subtitle}</p>}
           </div>
@@ -158,6 +164,7 @@ export function DentalAcademyView() {
       {view.type === "search" && <SearchResults query={query} onOpenItem={openItem} />}
       {view.type === "favorites" && <FavoritesList onOpenItem={openItem} />}
       {view.type === "section" && <SectionList section={view.section} onOpenItem={openItem} />}
+      {view.type === "facts" && <DentalFacts />}
 
       {editor && <ItemEditor initial={editor} onClose={() => setEditor(null)} />}
     </Container>
@@ -175,13 +182,30 @@ function HomeView({
   onOpenSection: (v: View) => void;
   onOpenItem: (item: DentalItem) => void;
 }) {
-  const { dict } = useLanguage();
+  const { dict, locale } = useLanguage();
   const d = dict.dental;
   const cont = useDentalContinue(3);
   const recent = useDentalRecent(6);
+  const now = useNow();
+  const fact = factOfTheDay(toDateKey(now ?? new Date()));
 
   return (
     <div className="space-y-6">
+      {/* Fact of the day */}
+      <button
+        type="button"
+        onClick={() => onOpenSection({ type: "facts" })}
+        className="block w-full rounded-xl border border-sky-500/30 bg-sky-500/5 p-4 text-start transition-colors hover:bg-sky-500/10"
+      >
+        <span className="flex items-center gap-2 text-sky-600 dark:text-sky-400">
+          <Lightbulb className="size-4" strokeWidth={2} />
+          <span className="text-xs font-semibold">{triText(FACT_UI.factOfDay, locale)}</span>
+          <span className="ms-auto text-[11px] text-sky-700/80 dark:text-sky-300/80">{triText(CATEGORY_LABELS[fact.category], locale)}</span>
+        </span>
+        <p className="mt-1.5 text-sm font-medium leading-snug">{triText(fact.title, locale)}</p>
+        <p className="mt-0.5 line-clamp-2 text-xs text-muted-foreground">{triText(fact.body, locale)}</p>
+      </button>
+
       {/* Continue learning */}
       {cont && cont.length > 0 && (
         <section className="space-y-2">
@@ -242,6 +266,18 @@ function HomeView({
             </span>
             <span className="text-sm font-medium leading-tight">{d.sections.favorites}</span>
             <span className="text-xs text-muted-foreground">{counts?.favorites ?? 0}</span>
+          </button>
+          {/* Did you know? */}
+          <button
+            type="button"
+            onClick={() => onOpenSection({ type: "facts" })}
+            className="group flex flex-col items-start gap-2 rounded-xl border border-border bg-card p-4 text-start transition-colors hover:border-sky-400 hover:bg-sky-400/5"
+          >
+            <span className="flex size-10 items-center justify-center rounded-lg bg-sky-400/15 text-sky-500">
+              <Lightbulb className="size-5" strokeWidth={1.75} />
+            </span>
+            <span className="text-sm font-medium leading-tight">{triText(FACT_UI.title, locale)}</span>
+            <span className="text-xs text-muted-foreground">{DENTAL_FACTS.length}</span>
           </button>
         </div>
       </section>
