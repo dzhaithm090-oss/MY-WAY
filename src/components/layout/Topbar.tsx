@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { Menu, Search } from "lucide-react";
+import { usePathname, useRouter } from "next/navigation";
+import { Menu, Search, ArrowLeft } from "lucide-react";
 import { MyWayIcon } from "@/components/brand/Logo";
 import { ThemeToggle } from "./ThemeToggle";
 import { LanguageToggle } from "./LanguageToggle";
@@ -19,6 +19,21 @@ export function Topbar({ onOpenMenu }: { onOpenMenu: () => void }) {
   const { dict } = useLanguage();
   const { name } = useUserProfile();
   const pathname = usePathname();
+  const router = useRouter();
+
+  // A global Back control lives in the (always-visible) top bar, so every
+  // internal page can be left from any scroll position without scrolling up.
+  // It preserves history (router.back); when there is no in-app history to go
+  // back to, it falls back to the section root, else the dashboard.
+  const showBack = pathname !== "/";
+  const goBack = () => {
+    if (typeof window !== "undefined" && window.history.length > 1) {
+      router.back();
+      return;
+    }
+    const seg = pathname.split("/").filter(Boolean)[0];
+    router.push(seg ? `/${seg}` : "/");
+  };
 
   const titleKey = pageTitleKeyFromPath(pathname);
   const pageTitle =
@@ -30,6 +45,19 @@ export function Topbar({ onOpenMenu }: { onOpenMenu: () => void }) {
 
   return (
     <header className="sticky top-0 z-30 flex min-h-16 items-center gap-2 border-b border-border bg-background/80 px-4 pt-[env(safe-area-inset-top)] backdrop-blur sm:px-6">
+      {showBack && (
+        <Button
+          variant="ghost"
+          size="icon"
+          className="shrink-0"
+          data-testid="global-back-button"
+          aria-label={dict.common.back}
+          title={dict.common.back}
+          onClick={goBack}
+        >
+          <ArrowLeft className="size-5 rtl:-scale-x-100" strokeWidth={1.75} />
+        </Button>
+      )}
       <Button
         variant="ghost"
         size="icon"

@@ -23,6 +23,7 @@ export const ar = {
     search: "ابحث في MY WAY…",
     notifications: "الإشعارات",
     backHome: "العودة إلى الرئيسية",
+    back: "رجوع",
     moduleSoonNote: "هذه الوحدة قيد التطوير وستتوفر في مرحلة لاحقة.",
     sample: "عيّنة",
     add: "إضافة",

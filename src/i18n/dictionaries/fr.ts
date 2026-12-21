@@ -24,6 +24,7 @@ export const fr: Dictionary = {
     search: "Rechercher dans MY WAY…",
     notifications: "Notifications",
     backHome: "Retour à l'accueil",
+    back: "Retour",
     moduleSoonNote: "Ce module est en cours de développement et arrivera dans une phase ultérieure.",
     sample: "Exemple",
     add: "Ajouter",
