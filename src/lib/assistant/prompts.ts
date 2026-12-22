@@ -29,6 +29,44 @@ export function buildSystemPrompt(context: AssistantContext | null, locale: stri
     if (mode === "writing") lines.push("The user sends a German text. Correct grammar, vocabulary and structure; explain each correction briefly; give an improved version and a short score out of 10.");
     if (mode === "goethe") lines.push("Provide Goethe-B2-STYLE practice (Lesen/Hören/Schreiben/Sprechen). Your items are AI-generated practice, NOT official Goethe questions — say so. Give instructions, then evaluate.");
     if (mode === "tutor") lines.push("Act as a tutor: explain grammar and vocabulary, give examples, correct answers, and surface recurring mistakes.");
+
+    // AI Dialog — three independent conversation modes.
+    const lessonContent = typeof data.lessonContent === "string" ? data.lessonContent : undefined;
+    const lessonTitle = typeof data.lessonTitle === "string" ? data.lessonTitle : undefined;
+    if (mode === "free" || mode === "lesson" || mode === "auto") {
+      lines.push(
+        "Ask exactly ONE question at a time and WAIT for the learner's answer before continuing. Keep the exchange natural and interactive.",
+        "When the learner makes a notable German mistake, add a short correction (the corrected form + a one-line explanation in the explanation language), then continue — do not interrupt the flow.",
+      );
+    }
+    if (mode === "free") {
+      lines.push(
+        "Mode: FREE CONVERSATION. Have a natural German conversation about everyday life, interests, work, travel, studies, or any topic the learner raises. There is NO lesson and NO mandatory textbook content. Adapt the difficulty to the learner's apparent level.",
+      );
+    }
+    if (mode === "lesson" || mode === "auto") {
+      if (lessonContent) {
+        lines.push(
+          `Base the conversation STRICTLY on this lesson's material below (vocabulary, grammar, expressions, topic). Use ONLY what is given here:\n${lessonContent}`,
+        );
+      } else if (lessonTitle) {
+        lines.push(
+          `You are given ONLY this lesson's title/topic: "${lessonTitle}". Converse around this everyday topic at the learner's level. You do NOT have this lesson's specific vocabulary/grammar/exercises.`,
+        );
+      }
+      if (mode === "auto") {
+        lines.push(
+          "Mode: AUTOMATIC LESSON CONVERSATION. The lesson was chosen automatically from the learner's curriculum and progress. Start with a short warm-up that reviews earlier material, then gradually introduce this lesson's content.",
+        );
+      } else {
+        lines.push("Mode: SELECTED LESSON CONVERSATION. Build the interaction from this lesson's vocabulary, grammar and expressions.");
+      }
+    }
+    if (mode === "free" || mode === "lesson" || mode === "auto") {
+      lines.push(
+        "CRITICAL: never invent, fabricate, or attribute specific Momente/textbook/exam content you were not given. If you do not have the lesson's material, converse generally about the topic instead of claiming specific course vocabulary, grammar or exercises.",
+      );
+    }
   } else if (academy === "dental" || academy === "dental-examiner") {
     lines.push(
       "Domain: DENTAL education (teaching only — not advice for real patients).",

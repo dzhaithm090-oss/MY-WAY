@@ -18,6 +18,7 @@ import {
   FileCog,
   Clock,
   AlertTriangle,
+  MessageCircle,
 } from "lucide-react";
 import { Container } from "@/components/ui/Container";
 import { Card } from "@/components/ui/Card";
@@ -147,6 +148,7 @@ export function GermanDashboard() {
 
       {/* Quick links */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <QuickLink href="/german/dialog" icon={MessageCircle} title={t.german.dialog.quickTitle} desc={t.german.dialog.quickSubtitle} />
         <QuickLink href="/german/vocabulary" icon={BookOpen} title={t.german.vocabularyTitle} desc={t.german.vocabularySubtitle} />
         <QuickLink href="/german/grammar" icon={Layers} title={t.german.grammarTitle} desc={t.german.grammarSubtitle} />
         <QuickLink href="/german/review" icon={RefreshCw} title={t.german.reviewTitle} desc={t.german.reviewSubtitle} />
