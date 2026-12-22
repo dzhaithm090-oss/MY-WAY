@@ -74,12 +74,16 @@ export const secondaryNavItems: SecondaryNavItem[] = [
 ];
 
 /**
- * The few most-used destinations shown in the mobile bottom navigation bar.
- * A fifth "More" slot (added in the component) opens the full drawer, so every
- * other section stays one tap away. Order is fixed and direction-independent.
+ * Primary destinations shown in the mobile bottom navigation bar, in a fixed,
+ * direction-independent order: Accueil, Mes objectifs, Mon emploi du temps,
+ * Deutsch Academy, Dental Academy, Learning Center, Focus Center. A trailing
+ * "More" slot (added in the component) opens the full drawer, so every other
+ * section stays one tap away. The bar scrolls horizontally when these do not
+ * all fit. Keys are filtered from `navItems`, which preserves that order, so
+ * every entry is a real, existing route (no invented destinations).
  */
 export const bottomNavItems: NavItem[] = navItems.filter((i) =>
-  (["dashboard", "goals", "schedule", "german"] as NavKey[]).includes(i.key),
+  (["dashboard", "goals", "schedule", "german", "dentalAcademy", "learning", "focus"] as NavKey[]).includes(i.key),
 );
 
 /**

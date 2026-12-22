@@ -13,10 +13,16 @@ describe("pageTitleKeyFromPath", () => {
 });
 
 describe("bottomNavItems", () => {
-  it("is a small subset of real nav items and always includes the dashboard", () => {
-    expect(bottomNavItems.length).toBeGreaterThanOrEqual(3);
-    expect(bottomNavItems.length).toBeLessThanOrEqual(4);
-    expect(bottomNavItems.map((i) => i.key)).toContain("dashboard");
+  it("lists the seven primary destinations in the fixed product order", () => {
+    expect(bottomNavItems.map((i) => i.key)).toEqual([
+      "dashboard",
+      "goals",
+      "schedule",
+      "german",
+      "dentalAcademy",
+      "learning",
+      "focus",
+    ]);
     // Every bottom item is a genuine nav destination (no invented routes).
     for (const b of bottomNavItems) expect(navItems).toContainEqual(b);
   });

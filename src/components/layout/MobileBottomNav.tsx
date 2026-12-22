@@ -8,12 +8,14 @@ import { useTranslation } from "@/components/providers/LanguageProvider";
 import { cn } from "@/lib/utils";
 
 /**
- * Mobile-only fixed bottom navigation. Gives one-tap access to the most-used
+ * Mobile-only fixed bottom navigation. Gives one-tap access to the primary
  * sections, with a "More" slot that opens the full drawer (every other page).
- * Hidden from `lg` up (desktop uses the sidebar). RTL/LTR safe (flex row,
- * justify-around), honors the iPhone home-indicator safe area, and every target
- * is ≥ 44px. The app's <main> adds matching bottom padding so nothing hides
- * behind it.
+ * Hidden from `lg` up (desktop uses the sidebar). RTL/LTR safe (flex row).
+ * Items keep a comfortable minimum width and spread to fill the bar when there
+ * is room; when there are too many to fit (e.g. on a narrow phone) the bar
+ * scrolls horizontally instead of cramming them — the scrollbar is hidden.
+ * Honors the iPhone home-indicator safe area, every target is ≥ 44px, and the
+ * app's <main> adds matching bottom padding so nothing hides behind it.
  */
 export function MobileBottomNav({ onOpenMenu }: { onOpenMenu: () => void }) {
   const t = useTranslation();
@@ -21,7 +23,7 @@ export function MobileBottomNav({ onOpenMenu }: { onOpenMenu: () => void }) {
 
   const itemCls = (active: boolean) =>
     cn(
-      "relative flex min-h-[3.25rem] flex-1 flex-col items-center justify-center gap-1 px-1 py-1.5 text-[10px] font-medium transition-colors",
+      "relative flex min-h-[3.25rem] min-w-[4.75rem] flex-1 flex-col items-center justify-center gap-1 px-1 py-1.5 text-[10px] font-medium transition-colors",
       active ? "text-primary" : "text-muted-foreground hover:text-foreground",
     );
 
@@ -29,7 +31,7 @@ export function MobileBottomNav({ onOpenMenu }: { onOpenMenu: () => void }) {
     <nav
       aria-label={t.common.openMenu}
       data-testid="mobile-bottom-nav"
-      className="fixed inset-x-0 bottom-0 z-40 flex items-stretch justify-around border-t border-border bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden"
+      className="fixed inset-x-0 bottom-0 z-40 flex items-stretch overflow-x-auto border-t border-border bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
     >
       {bottomNavItems.map(({ key, href, icon: Icon }) => {
         const active = pathname === href;
