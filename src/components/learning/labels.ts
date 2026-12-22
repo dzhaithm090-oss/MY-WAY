@@ -65,6 +65,20 @@ export interface HubLabels {
   nextCase: string;
   references: string;
   caseIntro: string;
+  aiTutor: string;
+  aiExaminer: string;
+  aiNotConfigured: string;
+  aiLocalTag: string;
+  send: string;
+  askPlaceholder: string;
+  clear: string;
+  modeTutor: string;
+  modeConversation: string;
+  modeOralExam: string;
+  modeWriting: string;
+  modeFsp: string;
+  needsReview: string;
+  openTraining: string;
 }
 
 export const LABELS: Record<UiLocale, HubLabels> = {
@@ -128,6 +142,20 @@ export const LABELS: Record<UiLocale, HubLabels> = {
     nextCase: "الحالة التالية",
     references: "المراجع",
     caseIntro: "حالات تعليمية محاكاة (ليست مرضى حقيقيين). حلّل الحالة ثمّ اختر التشخيص قبل ظهور التصحيح والخطّة.",
+    aiTutor: "المدرّس الذكي",
+    aiExaminer: "الممتحن الشفهي الذكي",
+    aiNotConfigured: "الذكاء الاصطناعي غير مُهيّأ: لم يُضبط مفتاح الخادم (ANTHROPIC_API_KEY). الردود الحالية محلّية مؤقتة وليست من نموذج حقيقي.",
+    aiLocalTag: "ردّ محلّي (ليس AI)",
+    send: "إرسال",
+    askPlaceholder: "اكتب رسالتك…",
+    clear: "مسح",
+    modeTutor: "مدرّس",
+    modeConversation: "محادثة",
+    modeOralExam: "امتحان شفهي",
+    modeWriting: "تصحيح كتابة",
+    modeFsp: "محاكاة FSP",
+    needsReview: "يحتاج مراجعة",
+    openTraining: "ابدأ تدريب هذا الموضوع",
   },
   fr: {
     title: "Centre d'apprentissage",
@@ -189,5 +217,19 @@ export const LABELS: Record<UiLocale, HubLabels> = {
     nextCase: "Cas suivant",
     references: "Références",
     caseIntro: "Cas pédagogiques simulés (pas de vrais patients). Analyse le cas puis choisis le diagnostic avant la correction et le plan.",
+    aiTutor: "Tuteur IA",
+    aiExaminer: "Examinateur oral IA",
+    aiNotConfigured: "IA non configurée : la clé serveur (ANTHROPIC_API_KEY) n'est pas définie. Les réponses actuelles sont locales et temporaires, pas celles d'un vrai modèle.",
+    aiLocalTag: "Réponse locale (pas d'IA)",
+    send: "Envoyer",
+    askPlaceholder: "Écris ton message…",
+    clear: "Effacer",
+    modeTutor: "Tuteur",
+    modeConversation: "Conversation",
+    modeOralExam: "Examen oral",
+    modeWriting: "Correction d'écrit",
+    modeFsp: "Simulation FSP",
+    needsReview: "À réviser",
+    openTraining: "Lancer l'entraînement de ce sujet",
   },
 };

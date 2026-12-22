@@ -76,11 +76,19 @@ export function StudyBattlePanel({ battle, labels }: { battle: BattleResult; lab
   );
 }
 
-export function KnowledgeMapPanel({ map, labels }: { map: KnowledgeMap; labels: HubLabels }) {
+export function KnowledgeMapPanel({
+  map,
+  labels,
+  onPick,
+}: {
+  map: KnowledgeMap;
+  labels: HubLabels;
+  onPick?: (group: string) => void;
+}) {
   const stateLabel: Record<string, string> = {
     mastered: labels.mastered,
     learning: labels.learning,
-    weak: labels.weakState,
+    weak: labels.needsReview,
     untouched: labels.untouched,
   };
   const stateColor: Record<string, string> = {
@@ -95,7 +103,12 @@ export function KnowledgeMapPanel({ map, labels }: { map: KnowledgeMap; labels: 
   return (
     <div className="grid gap-3 sm:grid-cols-2">
       {map.nodes.map((n) => (
-        <Card key={n.group} className="space-y-2 p-4">
+        <button
+          key={n.group}
+          type="button"
+          onClick={() => onPick?.(n.group)}
+          className="space-y-2 rounded-xl border border-border bg-card p-4 text-start transition-shadow hover:shadow-md"
+        >
           <div className="flex items-center justify-between gap-2">
             <span className="font-medium">{n.group}</span>
             <Badge variant="outline" className="gap-1.5">
@@ -107,7 +120,8 @@ export function KnowledgeMapPanel({ map, labels }: { map: KnowledgeMap; labels: 
           <p className="text-xs text-muted-foreground">
             {n.attempted} {labels.attempted} · {n.cardCount} {labels.cards} · {pct(n.accuracy)}
           </p>
-        </Card>
+          <p className="text-xs font-medium text-accent-foreground">{labels.openTraining} →</p>
+        </button>
       ))}
     </div>
   );

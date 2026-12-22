@@ -12,7 +12,7 @@ import {
 import { usePathname } from "next/navigation";
 import { useLanguage } from "./LanguageProvider";
 import { newId, nowIso } from "@/lib/db/ids";
-import { localAssistant } from "@/lib/assistant/localResponder";
+import { httpBackend } from "@/lib/assistant/httpBackend";
 import { routeModuleFromPath, resolveContext } from "@/lib/assistant/context";
 import type {
   AssistantBackend,
@@ -21,12 +21,12 @@ import type {
 } from "@/lib/assistant/types";
 
 /**
- * Active assistant backend. Phase F2 ships the offline LOCAL stub. In phase S2
- * a server-backed implementation (calling Claude with a key kept only in server
- * env) is swapped in here, behind the same AssistantBackend interface via
- * `/api/assistant` — the provider API, the panel and module code do not change.
+ * Active assistant backend. The client talks to the server route `/api/assistant`
+ * (HTTP backend), so the Anthropic key stays server-side. The server calls the
+ * real Claude provider when ANTHROPIC_API_KEY is set, else returns the local
+ * stub reply marked `local: true`. The panel and module code do not change.
  */
-const backend: AssistantBackend = localAssistant;
+const backend: AssistantBackend = httpBackend;
 
 interface AssistantContextValue {
   open: boolean;

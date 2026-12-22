@@ -26,9 +26,10 @@ const todayStr = () => new Date().toISOString().slice(0, 10);
 export async function recallSession(
   domain: LearnDomain,
   locale: ExpLocale,
-  opts: Omit<RecallSessionOptions, "priorityIds">,
+  opts: Omit<RecallSessionOptions, "priorityIds"> & { group?: string },
 ): Promise<RecallCard[]> {
-  const cards = getCards(domain, locale);
+  const all = getCards(domain, locale);
+  const cards = opts.group ? all.filter((c) => c.group === opts.group) : all;
   const mistakes = await repo.listMistakes(domain);
   const priorityIds = mistakes
     .filter((m) => m.reviewState !== "mastered" && m.sourceId)

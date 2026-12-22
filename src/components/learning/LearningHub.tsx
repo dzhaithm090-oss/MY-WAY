@@ -11,6 +11,7 @@ import {
   History as HistoryIcon,
   Swords,
   Stethoscope,
+  Sparkles,
   ArrowLeft,
 } from "lucide-react";
 import { Container } from "@/components/ui/Container";
@@ -35,6 +36,7 @@ import {
 import { LABELS, type HubLabels } from "./labels";
 import { TrainingRunner } from "./TrainingRunner";
 import { ClinicalCaseSimulator } from "./ClinicalCaseSimulator";
+import { AiTutorPanel } from "./AiTutorPanel";
 import { AnalyticsPanel, StudyBattlePanel, KnowledgeMapPanel, HistoryPanel } from "./panels";
 
 type View =
@@ -47,7 +49,8 @@ type View =
   | "map"
   | "history"
   | "battle"
-  | "clinical";
+  | "clinical"
+  | "ai";
 const EXP: ExpLocale[] = ["ar", "fr", "en"];
 const EXP_LABEL: Record<ExpLocale, string> = { ar: "العربية", fr: "Français", en: "English" };
 const todayStr = () => new Date().toISOString().slice(0, 10);
@@ -105,6 +108,13 @@ export function LearningHub() {
     else if (next === "history") setHistoryEntries(await engine.history(domain));
     else if (next === "clinical") setCaseViews(clinicalCases(exp));
     setView(next);
+  }
+
+  // Start an Active Recall session scoped to one knowledge-map topic group.
+  async function startGroupRecall(group: string) {
+    setDoneMsg(null);
+    setSessionCards(await engine.recallSession(domain, exp, { size: 10, group }));
+    setView("recall");
   }
 
   const recordCase = useCallback(
@@ -227,9 +237,10 @@ export function LearningHub() {
               <Loading labels={labels} />
             ))}
 
+          {view === "ai" && <AiTutorPanel domain={domain} locale={exp} labels={labels} />}
           {view === "analytics" && (metrics ? <AnalyticsPanel metrics={metrics} labels={labels} /> : <Loading labels={labels} />)}
           {view === "battle" && (battle ? <StudyBattlePanel battle={battle} labels={labels} /> : <Loading labels={labels} />)}
-          {view === "map" && (map ? <KnowledgeMapPanel map={map} labels={labels} /> : <Loading labels={labels} />)}
+          {view === "map" && (map ? <KnowledgeMapPanel map={map} labels={labels} onPick={startGroupRecall} /> : <Loading labels={labels} />)}
           {view === "history" && (historyEntries ? <HistoryPanel entries={historyEntries} labels={labels} /> : <Loading labels={labels} />)}
         </div>
       )}
@@ -263,6 +274,7 @@ function HomeDashboard({
     { v: "recall", label: labels.activeRecall, icon: Brain },
     { v: "review", label: labels.review, icon: RefreshCcw, badge: summary?.due },
     { v: "mistakes", label: labels.mistakes, icon: AlertTriangle, badge: summary?.weak },
+    { v: "ai", label: domain === "german" ? labels.aiTutor : labels.aiExaminer, icon: Sparkles },
     // Dental-only: the authored clinical-case simulator.
     ...(domain === "dental"
       ? [{ v: "clinical" as View, label: labels.clinicalCases, icon: Stethoscope }]

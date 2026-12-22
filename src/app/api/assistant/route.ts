@@ -1,18 +1,26 @@
-import { localAssistant } from "@/lib/assistant/localResponder";
+import { serverRespond, aiStatus, rateLimited } from "@/lib/assistant/serverBackend";
 import type { AssistantRequest } from "@/lib/assistant/types";
 
 /**
- * Server-side assistant endpoint — the integration point for the real model.
+ * Server-side assistant endpoint.
  *
- * In phase S2 this handler will call Claude (Anthropic) using an API key read
- * from SERVER environment only (e.g. process.env.ANTHROPIC_API_KEY). The key is
- * never bundled into client code or exposed to the browser. For now it returns
- * the same temporary local stub, so the end-to-end contract already works.
+ * Calls the real Claude provider when ANTHROPIC_API_KEY is present (key read
+ * from SERVER env only, never sent to the browser); otherwise returns the
+ * local responder's reply, always marked `local: true`. Includes best-effort
+ * rate limiting and graceful error handling.
  *
- * POST handlers are not cached and run at request time, so this is compatible
- * with Cache Components (no `dynamic` export needed).
+ * GET returns the AI configuration status so the UI can show whether real AI
+ * is enabled — without ever exposing the key.
  */
+export async function GET(): Promise<Response> {
+  return Response.json(aiStatus());
+}
+
 export async function POST(request: Request): Promise<Response> {
+  if (rateLimited()) {
+    return Response.json({ error: "Rate limit exceeded. Try again shortly." }, { status: 429 });
+  }
+
   let body: AssistantRequest;
   try {
     body = (await request.json()) as AssistantRequest;
@@ -20,11 +28,14 @@ export async function POST(request: Request): Promise<Response> {
     return Response.json({ error: "Invalid JSON body" }, { status: 400 });
   }
 
-  const reply = await localAssistant.respond({
-    messages: Array.isArray(body?.messages) ? body.messages : [],
-    context: body?.context ?? null,
-    locale: typeof body?.locale === "string" ? body.locale : "ar",
-  });
-
-  return Response.json(reply);
+  try {
+    const reply = await serverRespond({
+      messages: Array.isArray(body?.messages) ? body.messages : [],
+      context: body?.context ?? null,
+      locale: typeof body?.locale === "string" ? body.locale : "ar",
+    });
+    return Response.json(reply);
+  } catch {
+    return Response.json({ error: "Assistant failed to respond" }, { status: 502 });
+  }
 }
