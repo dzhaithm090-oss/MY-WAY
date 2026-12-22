@@ -26,10 +26,12 @@ const todayStr = () => new Date().toISOString().slice(0, 10);
 export async function recallSession(
   domain: LearnDomain,
   locale: ExpLocale,
-  opts: Omit<RecallSessionOptions, "priorityIds"> & { group?: string },
+  opts: Omit<RecallSessionOptions, "priorityIds"> & { group?: string; kind?: RecallCard["kind"] },
 ): Promise<RecallCard[]> {
   const all = getCards(domain, locale);
-  const cards = opts.group ? all.filter((c) => c.group === opts.group) : all;
+  const cards = all.filter(
+    (c) => (!opts.group || c.group === opts.group) && (!opts.kind || c.kind === opts.kind),
+  );
   const mistakes = await repo.listMistakes(domain);
   const priorityIds = mistakes
     .filter((m) => m.reviewState !== "mastered" && m.sourceId)
@@ -82,6 +84,19 @@ export async function recordRecall(
 
   await advanceReview(domain, card.id, correct ? "good" : "again", today);
   return { correct, card };
+}
+
+/**
+ * Record a non-card activity result (e.g. treatment planner, image quiz) as a
+ * real attempt in the isolated tables, so it flows into analytics and history.
+ */
+export async function recordActivity(
+  domain: LearnDomain,
+  activity: string,
+  sourceId: string,
+  correct: boolean,
+): Promise<void> {
+  await repo.addAttempt({ domain, activity, sourceId, correct: correct ? 1 : 0 });
 }
 
 /* ----------------------------- Spaced repetition --------------------------- */

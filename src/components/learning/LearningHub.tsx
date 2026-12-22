@@ -12,6 +12,12 @@ import {
   Swords,
   Stethoscope,
   Sparkles,
+  Headphones,
+  BookOpen,
+  ImageIcon,
+  GraduationCap,
+  ClipboardList,
+  ScanLine,
   ArrowLeft,
 } from "lucide-react";
 import { Container } from "@/components/ui/Container";
@@ -36,8 +42,11 @@ import {
 import { LABELS, type HubLabels } from "./labels";
 import { TrainingRunner } from "./TrainingRunner";
 import { ClinicalCaseSimulator } from "./ClinicalCaseSimulator";
+import { TreatmentPlanner } from "./TreatmentPlanner";
+import { ImageQuiz } from "./ImageQuiz";
 import { AiTutorPanel } from "./AiTutorPanel";
 import { AnalyticsPanel, StudyBattlePanel, KnowledgeMapPanel, HistoryPanel } from "./panels";
+import { dentalImageQuiz, type ImageQuizItem } from "@/lib/learning/sources/dentalImageQuiz";
 
 type View =
   | "home"
@@ -50,7 +59,13 @@ type View =
   | "history"
   | "battle"
   | "clinical"
-  | "ai";
+  | "ai"
+  | "listening"
+  | "reading"
+  | "image"
+  | "goethe"
+  | "planner"
+  | "imagequiz";
 const EXP: ExpLocale[] = ["ar", "fr", "en"];
 const EXP_LABEL: Record<ExpLocale, string> = { ar: "العربية", fr: "Français", en: "English" };
 const todayStr = () => new Date().toISOString().slice(0, 10);
@@ -69,6 +84,7 @@ export function LearningHub() {
   const [map, setMap] = useState<KnowledgeMap | null>(null);
   const [historyEntries, setHistoryEntries] = useState<HistoryEntry[] | null>(null);
   const [caseViews, setCaseViews] = useState<ClinicalCaseView[] | null>(null);
+  const [imageQuizItems, setImageQuizItems] = useState<ImageQuizItem[] | null>(null);
   const [doneMsg, setDoneMsg] = useState<string | null>(null);
 
   const refreshSummary = useCallback(async () => {
@@ -100,6 +116,11 @@ export function LearningHub() {
     setDoneMsg(null);
     if (next === "daily") setSessionCards(engine.dailyPlan(domain, exp, todayStr()));
     else if (next === "recall") setSessionCards(await engine.recallSession(domain, exp, { size: 10 }));
+    else if (next === "listening") setSessionCards(await engine.recallSession(domain, exp, { size: 10, kind: "listening" }));
+    else if (next === "reading") setSessionCards(await engine.recallSession(domain, exp, { size: 10, kind: "reading" }));
+    else if (next === "image") setSessionCards(await engine.recallSession(domain, exp, { size: 10, kind: "imageVocab" }));
+    else if (next === "planner") setCaseViews(clinicalCases(exp));
+    else if (next === "imagequiz") setImageQuizItems(dentalImageQuiz(exp));
     else if (next === "review") setSessionCards(await engine.reviewQueue(domain, exp, todayStr()));
     else if (next === "mistakes") setSessionCards(await engine.mistakeCards(domain, exp));
     else if (next === "analytics") setMetrics(await engine.metrics(domain));
@@ -133,6 +154,15 @@ export function LearningHub() {
     [domain, exp],
   );
 
+  const recordPlanner = useCallback(
+    (caseId: string, correct: boolean) => engine.recordActivity("dental", "treatmentPlan", caseId, correct),
+    [],
+  );
+  const recordQuiz = useCallback(
+    (itemId: string, correct: boolean) => engine.recordActivity("dental", "imageQuiz", itemId, correct),
+    [],
+  );
+
   async function onSessionComplete(score: number, total: number) {
     if (view === "daily") await engine.submitDaily(domain, todayStr(), score, total);
     setDoneMsg(`${labels.sessionDone} — ${labels.score}: ${score}/${total}`);
@@ -141,7 +171,14 @@ export function LearningHub() {
     await refreshSummary();
   }
 
-  const isTraining = view === "daily" || view === "recall" || view === "review" || view === "mistakes";
+  const isTraining =
+    view === "daily" ||
+    view === "recall" ||
+    view === "review" ||
+    view === "mistakes" ||
+    view === "listening" ||
+    view === "reading" ||
+    view === "image";
 
   return (
     <Container className="max-w-4xl space-y-6 py-6">
@@ -237,6 +274,57 @@ export function LearningHub() {
               <Loading labels={labels} />
             ))}
 
+          {view === "planner" &&
+            (caseViews ? (
+              <TreatmentPlanner
+                key={`planner-${exp}`}
+                cases={caseViews}
+                labels={labels}
+                record={recordPlanner}
+                onComplete={onSessionComplete}
+              />
+            ) : (
+              <Loading labels={labels} />
+            ))}
+
+          {view === "imagequiz" &&
+            (imageQuizItems ? (
+              <ImageQuiz
+                key={`imagequiz-${exp}`}
+                items={imageQuizItems}
+                labels={labels}
+                record={recordQuiz}
+                onComplete={onSessionComplete}
+              />
+            ) : (
+              <Loading labels={labels} />
+            ))}
+
+          {view === "goethe" && (
+            <div className="space-y-4">
+              <Card className="border-amber-500/40 bg-amber-500/10 p-3 text-xs">{labels.goetheIntro}</Card>
+              <div className="grid gap-3 sm:grid-cols-2">
+                {[
+                  { v: "reading" as View, label: `Lesen · ${labels.reading}`, icon: BookOpen },
+                  { v: "listening" as View, label: `Hören · ${labels.listening}`, icon: Headphones },
+                  { v: "ai" as View, label: `Schreiben/Sprechen · ${labels.aiTutor}`, icon: Sparkles },
+                ].map(({ v, label, icon: Icon }) => (
+                  <button
+                    key={v}
+                    type="button"
+                    onClick={() => openView(v)}
+                    className="flex items-center gap-3 rounded-xl border border-border bg-card p-4 text-start transition-shadow hover:shadow-md"
+                  >
+                    <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-accent/15 text-accent-foreground ring-1 ring-accent/25">
+                      <Icon className="size-5" strokeWidth={1.75} />
+                    </span>
+                    <span className="font-medium">{label}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
           {view === "ai" && <AiTutorPanel domain={domain} locale={exp} labels={labels} />}
           {view === "analytics" && (metrics ? <AnalyticsPanel metrics={metrics} labels={labels} /> : <Loading labels={labels} />)}
           {view === "battle" && (battle ? <StudyBattlePanel battle={battle} labels={labels} /> : <Loading labels={labels} />)}
@@ -275,16 +363,32 @@ function HomeDashboard({
     { v: "review", label: labels.review, icon: RefreshCcw, badge: summary?.due },
     { v: "mistakes", label: labels.mistakes, icon: AlertTriangle, badge: summary?.weak },
     { v: "ai", label: domain === "german" ? labels.aiTutor : labels.aiExaminer, icon: Sparkles },
-    // Dental-only: the authored clinical-case simulator.
+    // German-only media modalities (real content; browser TTS for listening).
+    ...(domain === "german"
+      ? [
+          { v: "listening" as View, label: labels.listening, icon: Headphones },
+          { v: "reading" as View, label: labels.reading, icon: BookOpen },
+          { v: "image" as View, label: labels.imageVocab, icon: ImageIcon },
+          { v: "goethe" as View, label: labels.goetheB2, icon: GraduationCap },
+        ]
+      : []),
+    // Dental-only: authored clinical simulator, treatment planner, image quiz.
     ...(domain === "dental"
-      ? [{ v: "clinical" as View, label: labels.clinicalCases, icon: Stethoscope }]
+      ? [
+          { v: "clinical" as View, label: labels.clinicalCases, icon: Stethoscope },
+          { v: "planner" as View, label: labels.treatmentPlanner, icon: ClipboardList },
+          { v: "imagequiz" as View, label: labels.imageQuiz, icon: ScanLine },
+        ]
       : []),
     { v: "analytics", label: labels.analytics, icon: BarChart3 },
     { v: "battle", label: labels.studyBattle, icon: Swords },
     { v: "map", label: labels.knowledgeMap, icon: Network },
     { v: "history", label: labels.history, icon: HistoryIcon },
   ];
-  const training = new Set<View>(["daily", "recall", "review", "mistakes", "clinical"]);
+  const training = new Set<View>([
+    "daily", "recall", "review", "mistakes", "clinical",
+    "listening", "reading", "image", "planner", "imagequiz",
+  ]);
 
   return (
     <div className="space-y-5">

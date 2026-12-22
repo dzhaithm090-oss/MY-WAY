@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { Mic } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
@@ -12,6 +13,28 @@ import type { LearnDomain, ExpLocale } from "@/lib/learning";
 import type { HubLabels } from "./labels";
 
 type Mode = "tutor" | "conversation" | "oral-exam" | "writing" | "fsp";
+
+// Minimal typing for the browser Web Speech API (not in the DOM lib).
+interface SREvent {
+  results: { 0: { 0: { transcript: string } } };
+}
+interface SpeechRecognitionLike {
+  lang: string;
+  interimResults: boolean;
+  maxAlternatives: number;
+  onresult: ((e: SREvent) => void) | null;
+  onend: (() => void) | null;
+  onerror: (() => void) | null;
+  start: () => void;
+  stop: () => void;
+}
+type SRCtor = new () => SpeechRecognitionLike;
+
+function getSRCtor(): SRCtor | null {
+  if (typeof window === "undefined") return null;
+  const w = window as unknown as { SpeechRecognition?: SRCtor; webkitSpeechRecognition?: SRCtor };
+  return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null;
+}
 
 const MODES: Record<LearnDomain, Mode[]> = {
   german: ["tutor", "conversation", "oral-exam", "writing"],
@@ -39,7 +62,29 @@ export function AiTutorPanel({
   const [messages, setMessages] = useState<AssistantMessage[]>([]);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
+  const [listening, setListening] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
+  const micSupported = getSRCtor() !== null;
+
+  function toggleMic() {
+    const Ctor = getSRCtor();
+    if (!Ctor) return;
+    if (listening) {
+      recognitionRef.current?.stop();
+      return;
+    }
+    const rec = new Ctor();
+    rec.lang = domain === "german" ? "de-DE" : locale === "fr" ? "fr-FR" : "ar-SA";
+    rec.interimResults = false;
+    rec.maxAlternatives = 1;
+    rec.onresult = (e) => setInput((prev) => (prev ? prev + " " : "") + e.results[0][0].transcript);
+    rec.onend = () => setListening(false);
+    rec.onerror = () => setListening(false);
+    recognitionRef.current = rec;
+    setListening(true);
+    rec.start();
+  }
 
   useEffect(() => {
     let alive = true;
@@ -152,10 +197,23 @@ export function AiTutorPanel({
                 void send();
               }
             }}
-            placeholder={labels.askPlaceholder}
+            placeholder={listening ? labels.micListening : labels.askPlaceholder}
             disabled={busy}
             className="flex-1 rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
           />
+          {micSupported && (
+            <Button
+              type="button"
+              variant={listening ? "accent" : "outline"}
+              size="icon"
+              aria-label={labels.micLabel}
+              title={labels.micLabel}
+              onClick={toggleMic}
+              disabled={busy}
+            >
+              <Mic className={cn("size-4", listening && "animate-pulse")} />
+            </Button>
+          )}
           <Button type="button" onClick={() => void send()} disabled={busy || !input.trim()}>
             {labels.send}
           </Button>

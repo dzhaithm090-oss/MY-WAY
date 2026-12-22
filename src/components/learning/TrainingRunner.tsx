@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { Volume2 } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
@@ -34,6 +35,26 @@ export function TrainingRunner({ cards, labels, record, onComplete }: TrainingRu
   const [answered, setAnswered] = useState<null | { given: string; correct: boolean }>(null);
   const [score, setScore] = useState(0);
   const [busy, setBusy] = useState(false);
+
+  const ttsSupported = typeof window !== "undefined" && "speechSynthesis" in window;
+  const activeCard: RecallCard | undefined = cards[index];
+
+  function speak(text: string, lang?: string) {
+    if (!ttsSupported || !text) return;
+    const u = new SpeechSynthesisUtterance(text);
+    if (lang) u.lang = lang;
+    window.speechSynthesis.cancel();
+    window.speechSynthesis.speak(u);
+  }
+
+  // Auto-play listening prompts when the card appears (best-effort; browsers may
+  // block autoplay until the user interacts — the Listen button always works).
+  useEffect(() => {
+    if (activeCard?.kind === "listening" && activeCard.media?.ttsText && ttsSupported) {
+      speak(activeCard.media.ttsText, activeCard.media.ttsLang);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [index]);
 
   if (cards.length === 0) {
     return <p className="text-sm text-muted-foreground">{labels.noCards}</p>;
@@ -76,7 +97,38 @@ export function TrainingRunner({ cards, labels, record, onComplete }: TrainingRu
       </div>
 
       <Card className="space-y-4 p-5">
-        <p className="text-lg font-semibold leading-relaxed">{card.prompt}</p>
+        {card.media?.emoji && (
+          <div className="flex justify-center py-2" role="img" aria-label={labels.imagePrompt}>
+            <span className="text-7xl leading-none">{card.media.emoji}</span>
+          </div>
+        )}
+        {card.media?.imageUrl && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={card.media.imageUrl} alt={labels.imagePrompt} className="mx-auto max-h-56 rounded-lg" />
+        )}
+        {card.media?.ttsText && (
+          <div className="flex flex-col items-center gap-1">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => speak(card.media!.ttsText!, card.media?.ttsLang)}
+              disabled={!ttsSupported}
+            >
+              <Volume2 className="size-4" /> {labels.listen}
+            </Button>
+            {!ttsSupported && <span className="text-xs text-muted-foreground">{card.media.ttsText}</span>}
+          </div>
+        )}
+
+        <p className="text-lg font-semibold leading-relaxed">
+          {card.prompt ||
+            (card.kind === "listening"
+              ? labels.listenPrompt
+              : card.kind === "imageVocab"
+                ? labels.imagePrompt
+                : "")}
+        </p>
 
         {card.choices && card.choices.length > 0 ? (
           <div className="flex flex-col gap-2">

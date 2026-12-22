@@ -79,6 +79,24 @@ export interface HubLabels {
   modeFsp: string;
   needsReview: string;
   openTraining: string;
+  listen: string;
+  listenPrompt: string;
+  imagePrompt: string;
+  listening: string;
+  reading: string;
+  imageVocab: string;
+  goetheB2: string;
+  goetheIntro: string;
+  treatmentPlanner: string;
+  plannerIntro: string;
+  plannerOrder: string;
+  plannerCheck: string;
+  plannerCorrect: string;
+  plannerWrong: string;
+  imageQuiz: string;
+  radiographNote: string;
+  micLabel: string;
+  micListening: string;
 }
 
 export const LABELS: Record<UiLocale, HubLabels> = {
@@ -156,6 +174,24 @@ export const LABELS: Record<UiLocale, HubLabels> = {
     modeFsp: "محاكاة FSP",
     needsReview: "يحتاج مراجعة",
     openTraining: "ابدأ تدريب هذا الموضوع",
+    listen: "استمع",
+    listenPrompt: "استمع ثمّ اكتب المعنى",
+    imagePrompt: "ما هذه الكلمة بالألمانية؟",
+    listening: "الاستماع",
+    reading: "القراءة",
+    imageVocab: "مفردات بالصور",
+    goetheB2: "تمرين Goethe B2",
+    goetheIntro: "تمرين تحضيري بأسلوب Goethe B2 (قراءة/استماع/كتابة/محادثة) — ليس امتحاناً رسمياً من معهد Goethe.",
+    treatmentPlanner: "مخطّط العلاج",
+    plannerIntro: "رتّب خطوات خطّة العلاج بالترتيب الصحيح حسب الحالة المؤلّفة. حالات تعليمية محاكاة (ليست مرضى حقيقيين).",
+    plannerOrder: "اضغط الخطوات بالترتيب الذي تراه صحيحاً:",
+    plannerCheck: "تحقّق من الترتيب",
+    plannerCorrect: "ترتيب صحيح ✓",
+    plannerWrong: "الترتيب غير صحيح. الترتيب الصحيح:",
+    imageQuiz: "اختبار الصور",
+    radiographNote: "لإضافة صور شعاعية/سريرية حقيقية يلزم مصدر مرخّص؛ لم تُضمّن صور مرخّصة. الأسئلة الحالية تعتمد أصولاً أصلية (رموز/مخطّطات) ومعلومات تشريحية واقعية.",
+    micLabel: "تحدّث (التعرّف على الكلام من المتصفّح)",
+    micListening: "يستمع…",
   },
   fr: {
     title: "Centre d'apprentissage",
@@ -231,5 +267,23 @@ export const LABELS: Record<UiLocale, HubLabels> = {
     modeFsp: "Simulation FSP",
     needsReview: "À réviser",
     openTraining: "Lancer l'entraînement de ce sujet",
+    listen: "Écouter",
+    listenPrompt: "Écoute puis écris la signification",
+    imagePrompt: "Quel est ce mot en allemand ?",
+    listening: "Compréhension orale",
+    reading: "Compréhension écrite",
+    imageVocab: "Vocabulaire en images",
+    goetheB2: "Entraînement Goethe B2",
+    goetheIntro: "Entraînement de type Goethe B2 (lecture/écoute/écriture/expression) — ce n'est pas un examen officiel du Goethe-Institut.",
+    treatmentPlanner: "Plan de traitement",
+    plannerIntro: "Remets les étapes du plan de traitement dans le bon ordre selon le cas rédigé. Cas pédagogiques simulés (pas de vrais patients).",
+    plannerOrder: "Clique les étapes dans l'ordre que tu juges correct :",
+    plannerCheck: "Vérifier l'ordre",
+    plannerCorrect: "Ordre correct ✓",
+    plannerWrong: "Ordre incorrect. Ordre correct :",
+    imageQuiz: "Quiz d'images",
+    radiographNote: "Ajouter de vraies radiographies/photos cliniques nécessite une source sous licence ; aucune image sous licence n'est incluse. Les questions actuelles reposent sur des éléments originaux (emojis/schémas) et des informations anatomiques réelles.",
+    micLabel: "Parler (reconnaissance vocale du navigateur)",
+    micListening: "Écoute…",
   },
 };

@@ -8,6 +8,7 @@
 import { allVocab, vocabByLevel, GERMAN_LEVELS } from "@/lib/german/content";
 import type { DomainSource, RecallCard, ExpLocale } from "../types";
 import { germanGrammarCards } from "./germanGrammar";
+import { germanMediaCards } from "./germanMedia";
 
 /** Map each vocab id to its CEFR level, for meaningful knowledge-map groups. */
 function levelById(): Map<string, string> {
@@ -35,9 +36,9 @@ export function germanVocabCards(locale: ExpLocale): RecallCard[] {
   });
 }
 
-/** All German cards: real vocabulary + grammar examples (read-only). */
+/** All German cards: real vocabulary + grammar + media modalities (read-only). */
 export function germanCards(locale: ExpLocale): RecallCard[] {
-  return [...germanVocabCards(locale), ...germanGrammarCards(locale)];
+  return [...germanVocabCards(locale), ...germanGrammarCards(locale), ...germanMediaCards(locale)];
 }
 
 export const germanSource: DomainSource = {

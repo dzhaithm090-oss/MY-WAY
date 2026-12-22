@@ -28,7 +28,7 @@ export interface RecallChoice {
 export interface RecallCard {
   id: string;
   domain: LearnDomain;
-  kind: "vocab" | "mcq" | "clinical" | "grammar";
+  kind: "vocab" | "mcq" | "clinical" | "grammar" | "listening" | "reading" | "imageVocab";
   /** Topic / specialty / level, used for filtering and the knowledge map. */
   group: string;
   prompt: string;
@@ -37,6 +37,12 @@ export interface RecallCard {
   choices?: RecallChoice[];
   explanation?: string;
   reference?: string;
+  /**
+   * Optional media the card renders. `ttsText` is spoken via the browser's
+   * built-in SpeechSynthesis (no audio files shipped); `emoji` is an original
+   * visual asset; `imageUrl` is for externally-supplied licensed images.
+   */
+  media?: { ttsText?: string; ttsLang?: string; emoji?: string; imageUrl?: string };
 }
 
 /** A read-only source of learnable cards for exactly one domain. */

@@ -11,7 +11,13 @@ describe("german source (read-only from existing vocab)", () => {
     for (const c of cards) {
       expect(c.domain).toBe("german");
       expect(c.id.startsWith("german:")).toBe(true);
-      expect(c.prompt.length).toBeGreaterThan(0);
+      // Listening/image cards intentionally have no visible prompt (audio/emoji);
+      // they must instead carry media. All others show a text prompt.
+      if (c.kind === "listening" || c.kind === "imageVocab") {
+        expect(c.media?.ttsText || c.media?.emoji).toBeTruthy();
+      } else {
+        expect(c.prompt.length).toBeGreaterThan(0);
+      }
       expect(c.answer.length).toBeGreaterThan(0);
     }
   });
