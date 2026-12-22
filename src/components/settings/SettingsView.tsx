@@ -12,6 +12,7 @@ import { useUserProfile } from "@/components/providers/UserProfileProvider";
 import { useAuth } from "@/components/providers/AuthProvider";
 import { SyncStatus } from "@/components/sync/SyncStatus";
 import { SecurityBackup } from "./SecurityBackup";
+import { NotificationsSettings } from "./NotificationsSettings";
 
 export function SettingsView() {
   const t = useTranslation();
@@ -143,6 +144,8 @@ export function SettingsView() {
           )}
         </Card>
       )}
+
+      <NotificationsSettings />
 
       <SecurityBackup />
     </Container>

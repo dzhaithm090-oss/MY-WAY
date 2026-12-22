@@ -9,6 +9,7 @@ import { Brand } from "./Brand";
 import { Button } from "@/components/ui/Button";
 import { AssistantLauncher } from "@/components/assistant/AssistantLauncher";
 import { WidgetSync } from "@/components/widgets/WidgetSync";
+import { NotificationSync } from "@/components/notifications/NotificationSync";
 import { useTranslation } from "@/components/providers/LanguageProvider";
 
 /**
@@ -70,6 +71,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       {/* Keeps the native-widget snapshot in sync (no UI). */}
       <WidgetSync />
+
+      {/* Drives real system notifications from real data (no UI). */}
+      <NotificationSync />
     </div>
   );
 }

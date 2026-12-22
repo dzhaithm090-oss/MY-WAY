@@ -28,6 +28,9 @@ import {
 import { primeAudio, playChime } from "@/lib/focus/sound";
 import { logFocusSession } from "@/lib/repositories/focusRepository";
 import { nowIso } from "@/lib/db/ids";
+import { useLanguage } from "@/components/providers/LanguageProvider";
+import { useNotificationSettings } from "@/hooks/useNotificationSettings";
+import { scheduleOne, cancelOne } from "@/lib/notifications/channel";
 
 const SETTINGS_KEY = "mavie.focus.settings";
 /** Absolute epoch-ms at which the current RUNNING phase ends (source of truth). */
@@ -69,6 +72,26 @@ export function FocusProvider({ children }: { children: React.ReactNode }) {
   const [settings, setSettings] = useState<PomodoroSettings>(DEFAULT_SETTINGS);
   const [state, setState] = useState<PomodoroState>(() => initialState(DEFAULT_SETTINGS));
   const [task, setTask] = useState<FocusTask | null>(null);
+
+  // System notification for phase end (fires even when the app is backgrounded
+  // on the native build). Gated by the "focus" toggle + global notifications.
+  const { dict } = useLanguage();
+  const { settings: notifSettings, enabled: notifEnabled } = useNotificationSettings();
+  const sys = dict.notifications.system;
+  const focusNotifRef = useRef<{ on: boolean; title: string; done: string; breakDone: string }>({
+    on: false,
+    title: "",
+    done: "",
+    breakDone: "",
+  });
+  useEffect(() => {
+    focusNotifRef.current = {
+      on: notifSettings.global && notifEnabled("focus"),
+      title: sys.focusTitle,
+      done: sys.focusDone,
+      breakDone: sys.focusBreakDone,
+    };
+  }, [notifSettings, notifEnabled, sys]);
 
   const stateRef = useRef<PomodoroState>(state);
   const settingsRef = useRef<PomodoroSettings>(settings);
@@ -255,6 +278,23 @@ export function FocusProvider({ children }: { children: React.ReactNode }) {
     [commit],
   );
 
+  // Schedule (or cancel) the phase-end system notification.
+  const scheduleFocusEnd = useCallback((endsAtMs: number, endingPhase: PomodoroState["phase"]) => {
+    const f = focusNotifRef.current;
+    if (!f.on) {
+      void cancelOne("focus-end");
+      return;
+    }
+    void scheduleOne({
+      id: "focus-end",
+      scope: "focus",
+      title: f.title,
+      body: endingPhase === "focus" ? f.done : f.breakDone,
+      at: endsAtMs,
+      href: "/focus",
+    });
+  }, []);
+
   const start = useCallback(() => {
     primeAudio(); // unlock audio from this user gesture (for later auto-chimes)
     const s = stateRef.current;
@@ -262,7 +302,8 @@ export function FocusProvider({ children }: { children: React.ReactNode }) {
     endsAtRef.current = Date.now() + s.remaining * 1000;
     if (s.phase === "focus" && !phaseStartRef.current) phaseStartRef.current = nowIso();
     commit(startTimer(s));
-  }, [commit]);
+    scheduleFocusEnd(endsAtRef.current, s.phase);
+  }, [commit, scheduleFocusEnd]);
 
   const pause = useCallback(() => {
     const s = stateRef.current;
@@ -273,12 +314,14 @@ export function FocusProvider({ children }: { children: React.ReactNode }) {
         : s.remaining;
     endsAtRef.current = null;
     commit({ ...pauseTimer(s), remaining });
+    void cancelOne("focus-end");
   }, [commit]);
 
   const reset = useCallback(() => {
     phaseStartRef.current = null;
     endsAtRef.current = null;
     commit(resetTimer(settingsRef.current));
+    void cancelOne("focus-end");
   }, [commit]);
 
   const skip = useCallback(() => {
@@ -287,12 +330,14 @@ export function FocusProvider({ children }: { children: React.ReactNode }) {
     if (next.running) {
       endsAtRef.current = Date.now() + phaseSeconds(next.phase, set) * 1000;
       phaseStartRef.current = next.phase === "focus" ? nowIso() : null;
+      scheduleFocusEnd(endsAtRef.current, next.phase);
     } else {
       endsAtRef.current = null;
       phaseStartRef.current = null;
+      void cancelOne("focus-end");
     }
     commit(next);
-  }, [commit]);
+  }, [commit, scheduleFocusEnd]);
 
   const value: FocusTimerValue = {
     settings,
