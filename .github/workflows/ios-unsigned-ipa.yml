@@ -1,0 +1,84 @@
+name: iOS unsigned IPA (MY WAY + widgets)
+
+# Builds the Capacitor iOS app WITH the WidgetKit extension on a free GitHub
+# macOS runner and uploads an UNSIGNED .ipa artifact. You then install/sign it
+# on your iPhone with a FREE Apple ID using AltStore (AltServer on Windows).
+#
+# No Mac and no paid Apple Developer account are needed. See
+# native/ios/README.md for the full free pipeline and its real limitations.
+#
+# Run it from the Actions tab (workflow_dispatch). First runs may need a couple
+# of fixes to the target-injection step — read the log and adjust
+# native/ios/scripts/add_widget_target.rb.
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-14
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install JS deps
+        run: npm ci
+
+      - name: Install Capacitor (if not already in package.json)
+        run: npm i @capacitor/core @capacitor/cli @capacitor/ios @capacitor/app @capacitor/local-notifications
+
+      - name: Prepare Capacitor config + placeholder web bundle
+        run: |
+          cp native/ios/capacitor.config.ts ./capacitor.config.ts
+          mkdir -p www
+          echo '<!doctype html><meta http-equiv="refresh" content="0;url=/">' > www/index.html
+
+      - name: Add iOS platform
+        run: npx cap add ios
+
+      - name: Copy widget extension sources into the iOS project
+        run: |
+          mkdir -p ios/App/MyWayWidgets
+          cp native/ios/MyWayWidgets/MyWayWidgets.swift ios/App/MyWayWidgets/
+          cp native/ios/MyWayWidgets/Info.plist ios/App/MyWayWidgets/
+          cp native/ios/MyWayWidgets/MyWayWidgets.entitlements ios/App/MyWayWidgets/
+          cp native/ios/App/App.entitlements ios/App/App/App.entitlements
+          # Capacitor plugin (snapshot bridge) into the app target.
+          cp native/ios/plugin/WidgetBridgePlugin.swift ios/App/App/
+          cp native/ios/plugin/WidgetBridgePlugin.m ios/App/App/
+
+      - name: Inject the widget extension target
+        working-directory: ios/App
+        run: |
+          gem install xcodeproj --no-document
+          ruby ../../native/ios/scripts/add_widget_target.rb
+
+      - name: Install CocoaPods
+        working-directory: ios/App
+        run: pod install
+
+      - name: Build unsigned archive
+        working-directory: ios/App
+        run: |
+          xcodebuild -workspace App.xcworkspace -scheme App \
+            -configuration Release -sdk iphoneos \
+            -archivePath "$PWD/build/App.xcarchive" \
+            CODE_SIGN_IDENTITY="" CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO \
+            archive
+
+      - name: Package unsigned .ipa
+        working-directory: ios/App
+        run: |
+          mkdir -p build/Payload
+          cp -R build/App.xcarchive/Products/Applications/App.app build/Payload/
+          cd build && zip -r MyWay-unsigned.ipa Payload >/dev/null
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MyWay-unsigned-ipa
+          path: ios/App/build/MyWay-unsigned.ipa
+          if-no-files-found: error

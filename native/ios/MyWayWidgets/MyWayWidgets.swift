@@ -50,14 +50,32 @@ struct WidgetSnapshot: Codable {
 
 // MARK: - Shared App Group store
 
+/// Resolves the effective App Group id at runtime.
+///
+/// A PAID Apple Developer account keeps the declared id (`group.com.myway.app`).
+/// A FREE Apple ID via AltStore/SideStore CANNOT use that id: the sideloader
+/// re-signs the app and rewrites every App Group to a team-unique id, then
+/// writes the effective id(s) into each target's Info.plist under `ALTAppGroups`.
+/// Reading that key here (instead of hardcoding) is what makes the widget read
+/// real data on a FREE, no-Mac install. The host app's bridge resolves it the
+/// same way, so both write/read the same suite.
+enum AppGroup {
+    static let declared = "group.com.myway.app"
+    static func resolve() -> String {
+        if let groups = Bundle.main.object(forInfoDictionaryKey: "ALTAppGroups") as? [String],
+           let first = groups.first, !first.isEmpty {
+            return first
+        }
+        return declared
+    }
+}
+
 enum SnapshotStore {
-    // Must match the App Group id in the entitlement AND in capacitor.config + plugin.
-    static let appGroup = "group.com.myway.app"
     static let key = "myway.widget.snapshot"
 
     static func load() -> WidgetSnapshot {
         guard
-            let raw = UserDefaults(suiteName: appGroup)?.string(forKey: key),
+            let raw = UserDefaults(suiteName: AppGroup.resolve())?.string(forKey: key),
             let data = raw.data(using: .utf8),
             let snap = try? JSONDecoder().decode(WidgetSnapshot.self, from: data)
         else { return .placeholder }
