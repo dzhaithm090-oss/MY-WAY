@@ -8,6 +8,7 @@ import { MobileBottomNav } from "./MobileBottomNav";
 import { Brand } from "./Brand";
 import { Button } from "@/components/ui/Button";
 import { AssistantLauncher } from "@/components/assistant/AssistantLauncher";
+import { WidgetSync } from "@/components/widgets/WidgetSync";
 import { useTranslation } from "@/components/providers/LanguageProvider";
 
 /**
@@ -66,6 +67,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       {/* AI assistant: present on every in-app route */}
       <AssistantLauncher />
+
+      {/* Keeps the native-widget snapshot in sync (no UI). */}
+      <WidgetSync />
     </div>
   );
 }
