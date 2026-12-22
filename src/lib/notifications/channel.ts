@@ -146,9 +146,18 @@ async function nativeCancelIds(ids: string[]): Promise<void> {
 }
 
 /**
+ * One-shot timer notifications (Pomodoro phase end, Fitness rest end) are added
+ * via scheduleOne and tracked independently of the data-driven schedule, so a
+ * rebuild (scheduleAll) must never cancel them. Their ids carry these prefixes.
+ */
+function isOneShotTimerId(id: string): boolean {
+  return id.startsWith("focus-") || id.startsWith("timer-");
+}
+
+/**
  * Replace the full set of recurring/data-driven notifications. Cancels the
- * ones we previously owned and schedules the new list. Focus one-shots added
- * via scheduleOne are preserved (tracked separately).
+ * ones we previously owned and schedules the new list. One-shot timer
+ * notifications added via scheduleOne are preserved (tracked separately).
  */
 export async function scheduleAll(list: SystemNotification[]): Promise<void> {
   const native = nativePlugin();
@@ -157,7 +166,7 @@ export async function scheduleAll(list: SystemNotification[]): Promise<void> {
 
   if (native) {
     // Cancel previously-owned data-driven ids that are not in the new set.
-    const stale = owned.filter((id) => !newIds.includes(id) && !id.startsWith("focus-"));
+    const stale = owned.filter((id) => !newIds.includes(id) && !isOneShotTimerId(id));
     await nativeCancelIds(stale);
     if (list.length) {
       try {
@@ -166,16 +175,16 @@ export async function scheduleAll(list: SystemNotification[]): Promise<void> {
         /* ignore */
       }
     }
-    const focusOwned = owned.filter((id) => id.startsWith("focus-"));
-    write(OWNED_KEY, [...new Set([...focusOwned, ...newIds])]);
+    const timerOwned = owned.filter(isOneShotTimerId);
+    write(OWNED_KEY, [...new Set([...timerOwned, ...newIds])]);
     return;
   }
 
   // Web: persist the set; tick() fires due ones while the page is open.
   const store = read<Record<string, SystemNotification>>(WEB_KEY, {});
-  // Drop previous data-driven entries, keep focus one-shots.
+  // Drop previous data-driven entries, keep one-shot timer notifications.
   const kept: Record<string, SystemNotification> = {};
-  for (const [id, n] of Object.entries(store)) if (id.startsWith("focus-")) kept[id] = n;
+  for (const [id, n] of Object.entries(store)) if (isOneShotTimerId(id)) kept[id] = n;
   for (const n of list) kept[n.id] = n;
   write(WEB_KEY, kept);
   write(OWNED_KEY, [...new Set([...Object.keys(kept)])]);

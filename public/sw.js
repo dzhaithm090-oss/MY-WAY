@@ -39,6 +39,46 @@ self.addEventListener("message", (event) => {
   if (event.data === "SKIP_WAITING") self.skipWaiting();
 });
 
+// Tapping a notification focuses an existing window (navigating it to the
+// notification's href) or opens a new one. Without this handler a tapped web
+// notification does nothing.
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const data = event.notification.data || {};
+  const href = typeof data.href === "string" ? data.href : "/";
+  const target = new URL(href, self.location.origin).href;
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {
+      for (const client of list) {
+        if ("focus" in client) {
+          if ("navigate" in client && client.url !== target) client.navigate(target).catch(() => {});
+          return client.focus();
+        }
+      }
+      return self.clients.openWindow ? self.clients.openWindow(target) : undefined;
+    }),
+  );
+});
+
+// Defensive Web Push handler: if a push is ever delivered (server-sent, the
+// only web path that works while the PWA is closed), show it. Local scheduled
+// timers do NOT use this — they fire via the page while open / the native shell.
+self.addEventListener("push", (event) => {
+  let payload = {};
+  try {
+    payload = event.data ? event.data.json() : {};
+  } catch {
+    payload = {};
+  }
+  const title = payload.title || "MY WAY";
+  const options = {
+    body: payload.body || "",
+    tag: payload.tag,
+    data: { href: payload.href || "/" },
+  };
+  event.waitUntil(self.registration.showNotification(title, options));
+});
+
 function isStaticAsset(url) {
   return (
     url.pathname.startsWith("/_next/static/") ||

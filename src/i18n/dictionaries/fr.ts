@@ -123,6 +123,7 @@ export const fr: Dictionary = {
       habits: "Habitudes",
       journal: "Journal",
       focus: "Focus",
+      fitness: "Forme",
       sleep: "Sommeil",
       routines: "Routines",
     },
@@ -171,6 +172,8 @@ export const fr: Dictionary = {
       focusTitle: "Pomodoro",
       focusDone: "Session terminée — bravo !",
       focusBreakDone: "Pause terminée — on reprend ?",
+      fitnessRestTitle: "Temps de repos",
+      fitnessRestDone: "Repos terminé — série suivante !",
     },
   },
   settings: {

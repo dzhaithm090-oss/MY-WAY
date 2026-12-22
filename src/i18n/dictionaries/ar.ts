@@ -122,6 +122,7 @@ export const ar = {
       habits: "العادات",
       journal: "اليوميات",
       focus: "التركيز",
+      fitness: "اللياقة",
       sleep: "النوم",
       routines: "الروتين",
     },
@@ -170,6 +171,8 @@ export const ar = {
       focusTitle: "بومودورو",
       focusDone: "انتهت الجلسة — أحسنت!",
       focusBreakDone: "انتهت الاستراحة — نكمل؟",
+      fitnessRestTitle: "وقت الراحة",
+      fitnessRestDone: "انتهت الراحة — التمرين التالي!",
     },
   },
   settings: {

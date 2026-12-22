@@ -28,6 +28,9 @@ import { StatCard } from "@/components/ui/StatCard";
 import { cn } from "@/lib/utils";
 import { useLanguage } from "@/components/providers/LanguageProvider";
 import { useExpLang } from "@/hooks/useExpLang";
+import { useCountdown } from "@/hooks/useCountdown";
+import { useNotificationSettings } from "@/hooks/useNotificationSettings";
+import { scheduleOne, cancelOne } from "@/lib/notifications/channel";
 import { toDateKey, dateFromKey, addDaysKey } from "@/lib/dates";
 import {
   S,
@@ -664,43 +667,54 @@ function LibraryPanel({ t, lang }: { t: T; lang: FitLang }) {
 
 /* ---------------------------- C. Rest Timer --------------------------- */
 
+const REST_NOTIF_ID = "timer-fitness-rest";
+
 function TimerPanel({ t }: { t: T }) {
-  const [duration, setDuration] = useState(90);
-  const [left, setLeft] = useState(90);
-  const [running, setRunning] = useState(false);
+  const { dict } = useLanguage();
+  const sys = dict.notifications.system;
+  const { settings, enabled } = useNotificationSettings();
   const [sound, setSound] = useState(true);
-  const ref = useRef<ReturnType<typeof setInterval> | null>(null);
-
+  const soundRef = useRef(sound);
   useEffect(() => {
-    if (!running) return;
-    ref.current = setInterval(() => {
-      setLeft((l) => {
-        if (l <= 1) {
-          if (sound) beep();
-          setRunning(false);
-          return 0;
-        }
-        return l - 1;
-      });
-    }, 1000);
-    return () => {
-      if (ref.current) clearInterval(ref.current);
-    };
-  }, [running, sound]);
+    soundRef.current = sound;
+  }, [sound]);
 
-  const start = () => {
-    if (left === 0) setLeft(duration);
-    setRunning(true);
-  };
-  const reset = () => {
-    setRunning(false);
-    setLeft(duration);
-  };
-  const applyDuration = (v: number) => {
-    const d = Math.max(5, Math.min(3600, v || 0));
-    setDuration(d);
-    if (!running) setLeft(d);
-  };
+  // Gate for the end-of-rest system notification (global + the Fitness toggle).
+  const notifRef = useRef({ on: false, title: "", body: "" });
+  useEffect(() => {
+    notifRef.current = {
+      on: settings.global && enabled("fitness"),
+      title: sys.fitnessRestTitle,
+      body: sys.fitnessRestDone,
+    };
+  }, [settings, enabled, sys]);
+
+  // Timestamp-based countdown: keeps real time across background/lock/reopen.
+  const timer = useCountdown({
+    storageKey: "mavie.fitness.rest",
+    defaultDuration: 90,
+    minDuration: 5,
+    maxDuration: 3600,
+    onStart: (endsAt) => {
+      const n = notifRef.current;
+      if (!n.on) {
+        void cancelOne(REST_NOTIF_ID);
+        return;
+      }
+      void scheduleOne({ id: REST_NOTIF_ID, scope: "fitness", title: n.title, body: n.body, at: endsAt, href: "/fitness" });
+    },
+    onComplete: () => {
+      if (soundRef.current) beep();
+      // Avoid a duplicate web notification firing moments later while open.
+      void cancelOne(REST_NOTIF_ID);
+    },
+    onCancel: () => void cancelOne(REST_NOTIF_ID),
+  });
+
+  const { secondsLeft: left, running, duration } = timer;
+  const start = timer.start;
+  const reset = timer.reset;
+  const applyDuration = (v: number) => timer.setDuration(v || 0);
 
   const mm = String(Math.floor(left / 60)).padStart(2, "0");
   const ss = String(left % 60).padStart(2, "0");
@@ -718,7 +732,7 @@ function TimerPanel({ t }: { t: T }) {
               <Play className="size-5" /> {left < duration && left > 0 ? t(S.resume) : t(S.start)}
             </Button>
           ) : (
-            <Button onClick={() => setRunning(false)} size="lg" variant="secondary">
+            <Button onClick={timer.pause} size="lg" variant="secondary">
               <Pause className="size-5" /> {t(S.pause)}
             </Button>
           )}

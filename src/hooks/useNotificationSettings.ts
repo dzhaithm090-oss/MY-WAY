@@ -10,6 +10,7 @@ export const NOTIF_SECTIONS = [
   "habits",
   "journal",
   "focus",
+  "fitness",
   "sleep",
   "routines",
 ] as const;
