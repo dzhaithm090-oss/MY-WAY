@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { useRouter, usePathname, useSearchParams } from "next/navigation";
 import {
   CalendarCheck,
   Brain,
@@ -70,12 +71,33 @@ const EXP: ExpLocale[] = ["ar", "fr", "en"];
 const EXP_LABEL: Record<ExpLocale, string> = { ar: "العربية", fr: "Français", en: "English" };
 const todayStr = () => new Date().toISOString().slice(0, 10);
 
+const ALL_VIEWS: View[] = [
+  "home", "daily", "recall", "review", "mistakes", "analytics", "map", "history",
+  "battle", "clinical", "ai", "listening", "reading", "image", "goethe", "planner", "imagequiz",
+];
+const GERMAN_ONLY = new Set<View>(["listening", "reading", "image", "goethe"]);
+const DENTAL_ONLY = new Set<View>(["clinical", "planner", "imagequiz"]);
+
 export function LearningHub() {
   const { locale } = useLanguage();
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
   const labels: HubLabels = LABELS[locale === "fr" ? "fr" : "ar"];
-  const [domain, setDomain] = useState<LearnDomain>("german");
+
+  // Navigation state lives in the URL so Browser/phone Back & Forward, deep
+  // links and refresh all follow the real visit sequence. `exp` is a display
+  // preference, so it stays local.
+  const domain: LearnDomain = searchParams.get("domain") === "dental" ? "dental" : "german";
+  const group = searchParams.get("group") ?? undefined;
+  const rawView = (searchParams.get("view") ?? "home") as View;
+  const view: View =
+    !ALL_VIEWS.includes(rawView) ||
+    (GERMAN_ONLY.has(rawView) && domain !== "german") ||
+    (DENTAL_ONLY.has(rawView) && domain !== "dental")
+      ? "home"
+      : rawView;
   const [exp, setExp] = useState<ExpLocale>(locale === "fr" ? "fr" : "ar");
-  const [view, setView] = useState<View>("home");
 
   const [summary, setSummary] = useState<HubSummary | null>(null);
   const [sessionCards, setSessionCards] = useState<RecallCard[] | null>(null);
@@ -104,38 +126,93 @@ export function LearningHub() {
     };
   }, [domain, exp]);
 
-  // Switching domain resets the view in the event handler (never mix domains).
+  // Load the data for the active view whenever the URL-driven view (or the
+  // domain / explanation locale / topic group) changes — this is what makes
+  // Back, Forward, deep links and refresh all land on a correctly-loaded view.
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      if (view === "daily") {
+        if (alive) setSessionCards(engine.dailyPlan(domain, exp, todayStr()));
+      } else if (view === "recall") {
+        setSessionCards(null);
+        const c = await engine.recallSession(domain, exp, { size: 10, group });
+        if (alive) setSessionCards(c);
+      } else if (view === "listening") {
+        setSessionCards(null);
+        const c = await engine.recallSession(domain, exp, { size: 10, kind: "listening" });
+        if (alive) setSessionCards(c);
+      } else if (view === "reading") {
+        setSessionCards(null);
+        const c = await engine.recallSession(domain, exp, { size: 10, kind: "reading" });
+        if (alive) setSessionCards(c);
+      } else if (view === "image") {
+        setSessionCards(null);
+        const c = await engine.recallSession(domain, exp, { size: 10, kind: "imageVocab" });
+        if (alive) setSessionCards(c);
+      } else if (view === "review") {
+        setSessionCards(null);
+        const c = await engine.reviewQueue(domain, exp, todayStr());
+        if (alive) setSessionCards(c);
+      } else if (view === "mistakes") {
+        setSessionCards(null);
+        const c = await engine.mistakeCards(domain, exp);
+        if (alive) setSessionCards(c);
+      } else if (view === "clinical" || view === "planner") {
+        if (alive) setCaseViews(clinicalCases(exp));
+      } else if (view === "imagequiz") {
+        if (alive) setImageQuizItems(dentalImageQuiz(exp));
+      } else if (view === "analytics") {
+        const m = await engine.metrics(domain);
+        if (alive) setMetrics(m);
+      } else if (view === "battle") {
+        const b = await engine.studyBattle(domain, todayStr());
+        if (alive) setBattle(b);
+      } else if (view === "map") {
+        const mp = await engine.knowledgeMap(domain, exp);
+        if (alive) setMap(mp);
+      } else if (view === "history") {
+        const h = await engine.history(domain);
+        if (alive) setHistoryEntries(h);
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [view, domain, exp, group]);
+
+  // Build a hub URL; "home" carries no view param, keeping URLs clean.
+  const buildUrl = useCallback(
+    (nextDomain: LearnDomain, nextView: View, opts?: { group?: string }) => {
+      const p = new URLSearchParams();
+      p.set("domain", nextDomain);
+      if (nextView !== "home") p.set("view", nextView);
+      if (opts?.group) p.set("group", opts.group);
+      const q = p.toString();
+      return q ? `${pathname}?${q}` : pathname;
+    },
+    [pathname],
+  );
+
+  // Navigation = pushing a history entry (so Back returns to the real previous
+  // view). Switching domain resets to that domain's home (never mix domains).
+  function openView(next: View) {
+    setDoneMsg(null);
+    router.push(buildUrl(domain, next));
+  }
   function selectDomain(d: LearnDomain) {
-    setDomain(d);
-    setView("home");
-    setSessionCards(null);
     setDoneMsg(null);
+    router.push(buildUrl(d, "home"));
   }
-
-  async function openView(next: View) {
+  function startGroupRecall(g: string) {
     setDoneMsg(null);
-    if (next === "daily") setSessionCards(engine.dailyPlan(domain, exp, todayStr()));
-    else if (next === "recall") setSessionCards(await engine.recallSession(domain, exp, { size: 10 }));
-    else if (next === "listening") setSessionCards(await engine.recallSession(domain, exp, { size: 10, kind: "listening" }));
-    else if (next === "reading") setSessionCards(await engine.recallSession(domain, exp, { size: 10, kind: "reading" }));
-    else if (next === "image") setSessionCards(await engine.recallSession(domain, exp, { size: 10, kind: "imageVocab" }));
-    else if (next === "planner") setCaseViews(clinicalCases(exp));
-    else if (next === "imagequiz") setImageQuizItems(dentalImageQuiz(exp));
-    else if (next === "review") setSessionCards(await engine.reviewQueue(domain, exp, todayStr()));
-    else if (next === "mistakes") setSessionCards(await engine.mistakeCards(domain, exp));
-    else if (next === "analytics") setMetrics(await engine.metrics(domain));
-    else if (next === "battle") setBattle(await engine.studyBattle(domain, todayStr()));
-    else if (next === "map") setMap(await engine.knowledgeMap(domain, exp));
-    else if (next === "history") setHistoryEntries(await engine.history(domain));
-    else if (next === "clinical") setCaseViews(clinicalCases(exp));
-    setView(next);
+    router.push(buildUrl(domain, "recall", { group: g }));
   }
-
-  // Start an Active Recall session scoped to one knowledge-map topic group.
-  async function startGroupRecall(group: string) {
-    setDoneMsg(null);
-    setSessionCards(await engine.recallSession(domain, exp, { size: 10, group }));
-    setView("recall");
+  // Single back behaviour, shared with the global Top-bar button: step back
+  // through real history; fall back to the hub home only with no in-app history.
+  function goBack() {
+    if (typeof window !== "undefined" && window.history.length > 1) router.back();
+    else router.replace(buildUrl(domain, "home"));
   }
 
   const recordCase = useCallback(
@@ -167,8 +244,9 @@ export function LearningHub() {
     if (view === "daily") await engine.submitDaily(domain, todayStr(), score, total);
     setDoneMsg(`${labels.sessionDone} — ${labels.score}: ${score}/${total}`);
     setSessionCards(null);
-    setView("home");
     await refreshSummary();
+    // Replace (not push) the finished session so Back doesn't re-enter it.
+    router.replace(buildUrl(domain, "home"));
   }
 
   const isTraining =
@@ -243,7 +321,7 @@ export function LearningHub() {
 
       {view !== "home" && (
         <div className="space-y-4">
-          <Button variant="ghost" size="sm" onClick={() => setView("home")} className="gap-1.5">
+          <Button variant="ghost" size="sm" onClick={goBack} className="gap-1.5">
             <ArrowLeft className="size-4 rtl:-scale-x-100" />
             {labels.back}
           </Button>
@@ -251,7 +329,7 @@ export function LearningHub() {
           {isTraining &&
             (sessionCards ? (
               <TrainingRunner
-                key={`${view}-${domain}-${exp}`}
+                key={`${view}-${domain}-${exp}-${group ?? ""}`}
                 cards={sessionCards}
                 labels={labels}
                 record={record}
