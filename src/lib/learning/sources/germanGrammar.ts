@@ -7,6 +7,7 @@
  */
 import { allGrammar } from "@/lib/german/content";
 import type { RecallCard, ExpLocale } from "../types";
+import { instruction } from "./instructions";
 
 export function germanGrammarCards(locale: ExpLocale): RecallCard[] {
   const out: RecallCard[] = [];
@@ -18,6 +19,7 @@ export function germanGrammarCards(locale: ExpLocale): RecallCard[] {
         domain: "german",
         kind: "grammar",
         group: gp.level,
+        instruction: instruction("wholeSentence", locale),
         prompt: ex.de,
         answer: ex[locale],
         explanation: `${gp.title[locale]} — ${gp.explanation[locale]}`,

@@ -32,6 +32,15 @@ export interface RecallCard {
   /** Topic / specialty / level, used for filtering and the knowledge map. */
   group: string;
   prompt: string;
+  /**
+   * Optional task instruction (consigne) in the explanation language, telling
+   * the learner exactly what to do — explain this word / the underlined word /
+   * the whole sentence — so the exercise is unambiguous and the correction
+   * matches the task.
+   */
+  instruction?: string;
+  /** Optional word within `prompt` to underline (e.g. the target word). */
+  highlight?: string;
   /** The canonical correct answer as text (for vocab + MCQ grading). */
   answer: string;
   choices?: RecallChoice[];

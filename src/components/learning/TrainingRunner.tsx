@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Volume2 } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
@@ -12,6 +12,20 @@ import type { HubLabels } from "./labels";
 
 export interface TrainingResult {
   correct: boolean;
+}
+
+/** Render `text`, underlining the first occurrence of `word` (case-insensitive). */
+function withHighlight(text: string, word?: string): ReactNode {
+  if (!word) return text;
+  const idx = text.toLowerCase().indexOf(word.toLowerCase());
+  if (idx < 0) return text;
+  return (
+    <>
+      {text.slice(0, idx)}
+      <span className="underline decoration-2 underline-offset-4">{text.slice(idx, idx + word.length)}</span>
+      {text.slice(idx + word.length)}
+    </>
+  );
 }
 
 interface TrainingRunnerProps {
@@ -127,13 +141,17 @@ export function TrainingRunner({ cards, labels, record, onComplete }: TrainingRu
           </div>
         )}
 
+        {card.instruction && (
+          <p className="text-sm font-medium text-muted-foreground">{card.instruction}</p>
+        )}
         <p className="text-lg font-semibold leading-relaxed">
-          {card.prompt ||
-            (card.kind === "listening"
+          {card.prompt
+            ? withHighlight(card.prompt, card.highlight)
+            : card.kind === "listening"
               ? labels.listenPrompt
               : card.kind === "imageVocab"
                 ? labels.imagePrompt
-                : "")}
+                : ""}
         </p>
 
         {card.choices && card.choices.length > 0 ? (

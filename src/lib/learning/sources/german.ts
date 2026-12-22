@@ -9,6 +9,7 @@ import { allVocab, vocabByLevel, GERMAN_LEVELS } from "@/lib/german/content";
 import type { DomainSource, RecallCard, ExpLocale } from "../types";
 import { germanGrammarCards } from "./germanGrammar";
 import { germanMediaCards } from "./germanMedia";
+import { instruction } from "./instructions";
 
 /** Map each vocab id to its CEFR level, for meaningful knowledge-map groups. */
 function levelById(): Map<string, string> {
@@ -29,6 +30,7 @@ export function germanVocabCards(locale: ExpLocale): RecallCard[] {
       domain: "german" as const,
       kind: "vocab" as const,
       group: levels.get(v.id) ?? "vocab",
+      instruction: instruction("word", locale),
       prompt: `${article}${v.de}`,
       answer,
       explanation: v.example || undefined,

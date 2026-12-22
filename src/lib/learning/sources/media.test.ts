@@ -24,7 +24,24 @@ describe("German media source", () => {
       expect(c.kind).toBe("reading");
       expect(c.prompt.length).toBeGreaterThan(0);
       expect(c.answer.length).toBeGreaterThan(0);
+      // Every exercise has a consigne; when a word is highlighted it must occur
+      // in the sentence, so the "underlined word" instruction is never a lie.
+      expect(c.instruction).toBeTruthy();
+      if (c.highlight) {
+        expect(c.prompt.toLowerCase()).toContain(c.highlight.toLowerCase());
+      }
     }
+    // At least some reading cards do underline their target word.
+    expect(cards.some((c) => Boolean(c.highlight))).toBe(true);
+  });
+
+  it("gives each exercise an explanation-language instruction matching its task", () => {
+    expect(germanListeningCards("fr").every((c) => Boolean(c.instruction))).toBe(true);
+    const fr = germanReadingCards("fr")[0];
+    const en = germanReadingCards("en")[0];
+    // The instruction is localised to the explanation language.
+    expect(fr.instruction).toBe("Explique le mot souligné");
+    expect(en.instruction).toBe("Explain the underlined word");
   });
 
   it("image-vocab cards carry an emoji and ask for the German word", () => {

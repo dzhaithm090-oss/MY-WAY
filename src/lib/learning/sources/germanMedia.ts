@@ -15,6 +15,7 @@
  */
 import { allVocab, vocabByLevel, GERMAN_LEVELS } from "@/lib/german/content";
 import type { RecallCard, ExpLocale } from "../types";
+import { instruction } from "./instructions";
 
 /** Original emoji assets mapped to German lemmas that exist in the content. */
 const EMOJI_BY_DE: Record<string, string> = {
@@ -42,6 +43,7 @@ export function germanListeningCards(locale: ExpLocale): RecallCard[] {
       domain: "german" as const,
       kind: "listening" as const,
       group: levels.get(v.id) ?? "vocab",
+      instruction: instruction("listenWord", locale),
       prompt: "", // intentionally empty: the learner must listen, not read.
       answer: v[locale],
       explanation: spoken + (v.example ? ` — ${v.example}` : ""),
@@ -54,15 +56,22 @@ export function germanReadingCards(locale: ExpLocale): RecallCard[] {
   const levels = levelById();
   return allVocab()
     .filter((v) => Boolean(v.example))
-    .map((v) => ({
-      id: `german:reading:${v.id}`,
-      domain: "german" as const,
-      kind: "reading" as const,
-      group: levels.get(v.id) ?? "vocab",
-      prompt: v.example,
-      answer: v[locale],
-      explanation: `${v.article ? v.article + " " : ""}${v.de}`,
-    }));
+    .map((v) => {
+      // Only ask to explain the "underlined" word when the word actually occurs
+      // in the sentence; otherwise fall back to "explain this word" (no mismatch).
+      const occurs = v.example.toLowerCase().includes(v.de.toLowerCase());
+      return {
+        id: `german:reading:${v.id}`,
+        domain: "german" as const,
+        kind: "reading" as const,
+        group: levels.get(v.id) ?? "vocab",
+        instruction: instruction(occurs ? "underlinedWord" : "word", locale),
+        prompt: v.example,
+        highlight: occurs ? v.de : undefined,
+        answer: v[locale],
+        explanation: `${v.article ? v.article + " " : ""}${v.de}`,
+      };
+    });
 }
 
 export function germanImageVocabCards(): RecallCard[] {
