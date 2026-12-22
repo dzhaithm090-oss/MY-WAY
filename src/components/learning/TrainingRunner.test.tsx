@@ -38,6 +38,36 @@ describe("TrainingRunner (real interaction loop)", () => {
     expect(onComplete).toHaveBeenCalledWith(1, 1);
   });
 
+  it("skips a question without recording it and without counting it as right or wrong", async () => {
+    const user = userEvent.setup();
+    const record = vi.fn().mockResolvedValue({ correct: true });
+    const onComplete = vi.fn();
+    const c1: RecallCard = { ...mcq, id: "q1", prompt: "Q1 ?" };
+    const c2: RecallCard = {
+      ...mcq,
+      id: "q2",
+      prompt: "Q2 ?",
+      answer: "Bonne",
+      choices: [
+        { text: "Bonne", correct: true, explain: "" },
+        { text: "Mauvaise", correct: false, explain: "" },
+      ],
+    };
+    render(<TrainingRunner cards={[c1, c2]} labels={labels} record={record} onComplete={onComplete} />);
+
+    // Skip the first question (no answer selected).
+    await user.click(screen.getByRole("button", { name: labels.skip }));
+    // Answer the second (and last) one, then finish.
+    await user.click(screen.getByText("Bonne"));
+    await user.click(screen.getByText(labels.finish));
+
+    // Only the answered question was recorded; the skipped one is excluded from
+    // the denominator (score 1 over 1 answered, not over 2 shown).
+    expect(record).toHaveBeenCalledTimes(1);
+    expect(record).toHaveBeenCalledWith(c2, "Bonne");
+    expect(onComplete).toHaveBeenCalledWith(1, 1);
+  });
+
   it("shows the empty state when there are no cards", () => {
     render(<TrainingRunner cards={[]} labels={labels} record={vi.fn()} onComplete={vi.fn()} />);
     expect(screen.getByText(labels.noCards)).toBeTruthy();

@@ -39,6 +39,7 @@ export interface HubLabels {
   wrong: string;
   theAnswer: string;
   next: string;
+  skip: string;
   finish: string;
   sessionDone: string;
   score: string;
@@ -134,6 +135,7 @@ export const LABELS: Record<UiLocale, HubLabels> = {
     wrong: "إجابة خاطئة",
     theAnswer: "الإجابة الصحيحة",
     next: "التالي",
+    skip: "تخطّي السؤال",
     finish: "إنهاء",
     sessionDone: "انتهت الجلسة",
     score: "النتيجة",
@@ -227,6 +229,7 @@ export const LABELS: Record<UiLocale, HubLabels> = {
     wrong: "Mauvaise réponse",
     theAnswer: "La bonne réponse",
     next: "Suivant",
+    skip: "Passer la question",
     finish: "Terminer",
     sessionDone: "Session terminée",
     score: "Score",

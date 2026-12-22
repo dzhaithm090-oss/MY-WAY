@@ -34,6 +34,7 @@ export function TrainingRunner({ cards, labels, record, onComplete }: TrainingRu
   const [typed, setTyped] = useState("");
   const [answered, setAnswered] = useState<null | { given: string; correct: boolean; choiceIndex?: number }>(null);
   const [score, setScore] = useState(0);
+  const [answeredCount, setAnsweredCount] = useState(0);
   const [busy, setBusy] = useState(false);
 
   const ttsSupported = typeof window !== "undefined" && "speechSynthesis" in window;
@@ -71,15 +72,20 @@ export function TrainingRunner({ cards, labels, record, onComplete }: TrainingRu
     try {
       const res = await record(card, given);
       setAnswered({ given, correct: res.correct, choiceIndex });
+      setAnsweredCount((c) => c + 1);
       if (res.correct) setScore((s) => s + 1);
     } finally {
       setBusy(false);
     }
   }
 
-  function next() {
+  // Advance to the next card (shared by Next after answering and Skip). On the
+  // last card it completes the session, reporting the score over the number of
+  // questions actually ANSWERED — skipped questions count as neither right nor
+  // wrong, so the accuracy denominator excludes them.
+  function advance() {
     if (isLast) {
-      onComplete(score, total);
+      onComplete(score, answeredCount);
       return;
     }
     setIndex((i) => i + 1);
@@ -182,6 +188,14 @@ export function TrainingRunner({ cards, labels, record, onComplete }: TrainingRu
           </div>
         )}
 
+        {!answered && (
+          <div className="flex justify-end">
+            <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={advance}>
+              {labels.skip}
+            </Button>
+          </div>
+        )}
+
         {answered && (
           <div className="space-y-2 border-t border-border pt-3">
             <Badge variant={answered.correct ? "accent" : "outline"} className={answered.correct ? "" : "text-rose-600 dark:text-rose-400"}>
@@ -195,7 +209,7 @@ export function TrainingRunner({ cards, labels, record, onComplete }: TrainingRu
             )}
             {card.explanation && <p className="text-sm text-muted-foreground">{card.explanation}</p>}
             {card.reference && <p className="text-xs text-muted-foreground/80">{card.reference}</p>}
-            <Button type="button" onClick={next}>
+            <Button type="button" onClick={advance}>
               {isLast ? labels.finish : labels.next}
             </Button>
           </div>
