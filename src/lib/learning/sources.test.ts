@@ -1,15 +1,16 @@
 import { describe, it, expect } from "vitest";
-import { getCards } from "./sources";
+import { getCards, clinicalCases } from "./sources";
 import { germanCards } from "./sources/german";
 import { dentalCards } from "./sources/dental";
 
 describe("german source (read-only from existing vocab)", () => {
-  it("produces vocab cards with prompt, answer and a domain-prefixed id", () => {
+  it("produces cards with prompt, answer and a domain-prefixed id", () => {
     const cards = germanCards("fr");
     expect(cards.length).toBeGreaterThan(0);
+    expect(cards.some((c) => c.id.startsWith("german:vocab:"))).toBe(true);
     for (const c of cards) {
       expect(c.domain).toBe("german");
-      expect(c.id.startsWith("german:vocab:")).toBe(true);
+      expect(c.id.startsWith("german:")).toBe(true);
       expect(c.prompt.length).toBeGreaterThan(0);
       expect(c.answer.length).toBeGreaterThan(0);
     }
@@ -42,5 +43,29 @@ describe("domain separation at the source", () => {
   it("never mixes domains", () => {
     expect(getCards("german", "fr").every((c) => c.domain === "german")).toBe(true);
     expect(getCards("dental", "fr").every((c) => c.domain === "dental")).toBe(true);
+  });
+});
+
+describe("german grammar cards (Phase 3)", () => {
+  it("adds real grammar example cards alongside vocab", () => {
+    const cards = germanCards("fr");
+    expect(cards.some((c) => c.kind === "grammar" && c.id.startsWith("german:grammar:"))).toBe(true);
+    expect(cards.some((c) => c.kind === "vocab")).toBe(true);
+  });
+});
+
+describe("dental clinical cases (Phase 3)", () => {
+  it("exposes clinical-question cards in the dental source", () => {
+    expect(dentalCards("fr").some((c) => c.kind === "clinical" && c.id.startsWith("dental:clinical:"))).toBe(true);
+  });
+  it("normalises authored cases with a single correct diagnosis and a plan", () => {
+    const cases = clinicalCases("fr");
+    expect(cases.length).toBeGreaterThan(0);
+    for (const cse of cases) {
+      expect(cse.presentation.length).toBeGreaterThan(0);
+      expect(cse.plan.length).toBeGreaterThan(0);
+      expect(cse.choices.filter((o) => o.correct).length).toBe(1);
+      expect(cse.questionCardId.startsWith("dental:clinical:")).toBe(true);
+    }
   });
 });

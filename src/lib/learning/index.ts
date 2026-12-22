@@ -20,7 +20,8 @@ export type {
   DomainSource,
 } from "./types";
 
-export { getSource, getCards, germanSource, dentalSource } from "./sources";
+export { getSource, getCards, germanSource, dentalSource, clinicalCases } from "./sources";
+export type { ClinicalCaseView, CaseBlock } from "./sources";
 export { schedule, addDays, INITIAL_SRS, type Grade, type SrsState } from "./srs";
 export { buildRecallSession, gradeAnswer, normalizeAnswer } from "./recall";
 export { dailyCards, DAILY_SIZE } from "./daily";

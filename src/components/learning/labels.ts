@@ -59,6 +59,12 @@ export interface HubLabels {
   untouched: string;
   attempt: string;
   loading: string;
+  clinicalCases: string;
+  caseLabel: string;
+  treatmentPlan: string;
+  nextCase: string;
+  references: string;
+  caseIntro: string;
 }
 
 export const LABELS: Record<UiLocale, HubLabels> = {
@@ -116,6 +122,12 @@ export const LABELS: Record<UiLocale, HubLabels> = {
     untouched: "لم يُبدأ",
     attempt: "محاولة",
     loading: "جارٍ التحميل…",
+    clinicalCases: "محاكاة الحالات السريرية",
+    caseLabel: "حالة",
+    treatmentPlan: "خطّة العلاج",
+    nextCase: "الحالة التالية",
+    references: "المراجع",
+    caseIntro: "حالات تعليمية محاكاة (ليست مرضى حقيقيين). حلّل الحالة ثمّ اختر التشخيص قبل ظهور التصحيح والخطّة.",
   },
   fr: {
     title: "Centre d'apprentissage",
@@ -171,5 +183,11 @@ export const LABELS: Record<UiLocale, HubLabels> = {
     untouched: "Non commencé",
     attempt: "tentative",
     loading: "Chargement…",
+    clinicalCases: "Simulateur de cas cliniques",
+    caseLabel: "Cas",
+    treatmentPlan: "Plan de traitement",
+    nextCase: "Cas suivant",
+    references: "Références",
+    caseIntro: "Cas pédagogiques simulés (pas de vrais patients). Analyse le cas puis choisis le diagnostic avant la correction et le plan.",
   },
 };

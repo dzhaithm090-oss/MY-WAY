@@ -10,6 +10,7 @@ import {
   Network,
   History as HistoryIcon,
   Swords,
+  Stethoscope,
   ArrowLeft,
 } from "lucide-react";
 import { Container } from "@/components/ui/Container";
@@ -28,12 +29,25 @@ import {
   type BattleResult,
   type KnowledgeMap,
   type HistoryEntry,
+  type ClinicalCaseView,
+  clinicalCases,
 } from "@/lib/learning";
 import { LABELS, type HubLabels } from "./labels";
 import { TrainingRunner } from "./TrainingRunner";
+import { ClinicalCaseSimulator } from "./ClinicalCaseSimulator";
 import { AnalyticsPanel, StudyBattlePanel, KnowledgeMapPanel, HistoryPanel } from "./panels";
 
-type View = "home" | "daily" | "recall" | "review" | "mistakes" | "analytics" | "map" | "history" | "battle";
+type View =
+  | "home"
+  | "daily"
+  | "recall"
+  | "review"
+  | "mistakes"
+  | "analytics"
+  | "map"
+  | "history"
+  | "battle"
+  | "clinical";
 const EXP: ExpLocale[] = ["ar", "fr", "en"];
 const EXP_LABEL: Record<ExpLocale, string> = { ar: "العربية", fr: "Français", en: "English" };
 const todayStr = () => new Date().toISOString().slice(0, 10);
@@ -51,6 +65,7 @@ export function LearningHub() {
   const [battle, setBattle] = useState<BattleResult | null>(null);
   const [map, setMap] = useState<KnowledgeMap | null>(null);
   const [historyEntries, setHistoryEntries] = useState<HistoryEntry[] | null>(null);
+  const [caseViews, setCaseViews] = useState<ClinicalCaseView[] | null>(null);
   const [doneMsg, setDoneMsg] = useState<string | null>(null);
 
   const refreshSummary = useCallback(async () => {
@@ -88,8 +103,17 @@ export function LearningHub() {
     else if (next === "battle") setBattle(await engine.studyBattle(domain, todayStr()));
     else if (next === "map") setMap(await engine.knowledgeMap(domain, exp));
     else if (next === "history") setHistoryEntries(await engine.history(domain));
+    else if (next === "clinical") setCaseViews(clinicalCases(exp));
     setView(next);
   }
+
+  const recordCase = useCallback(
+    async (questionCardId: string, given: string) => {
+      const res = await engine.recordRecall("dental", exp, questionCardId, given, todayStr());
+      return { correct: res.correct };
+    },
+    [exp],
+  );
 
   const record = useCallback(
     async (card: RecallCard, given: string) => {
@@ -164,6 +188,7 @@ export function LearningHub() {
       {view === "home" && (
         <HomeDashboard
           labels={labels}
+          domain={domain}
           summary={summary}
           onOpen={openView}
         />
@@ -189,6 +214,19 @@ export function LearningHub() {
               <p className="text-sm text-muted-foreground">{labels.loading}</p>
             ))}
 
+          {view === "clinical" &&
+            (caseViews ? (
+              <ClinicalCaseSimulator
+                key={`clinical-${exp}`}
+                cases={caseViews}
+                labels={labels}
+                record={recordCase}
+                onComplete={onSessionComplete}
+              />
+            ) : (
+              <Loading labels={labels} />
+            ))}
+
           {view === "analytics" && (metrics ? <AnalyticsPanel metrics={metrics} labels={labels} /> : <Loading labels={labels} />)}
           {view === "battle" && (battle ? <StudyBattlePanel battle={battle} labels={labels} /> : <Loading labels={labels} />)}
           {view === "map" && (map ? <KnowledgeMapPanel map={map} labels={labels} /> : <Loading labels={labels} />)}
@@ -205,10 +243,12 @@ function Loading({ labels }: { labels: HubLabels }) {
 
 function HomeDashboard({
   labels,
+  domain,
   summary,
   onOpen,
 }: {
   labels: HubLabels;
+  domain: LearnDomain;
   summary: HubSummary | null;
   onOpen: (v: View) => void;
 }) {
@@ -223,12 +263,16 @@ function HomeDashboard({
     { v: "recall", label: labels.activeRecall, icon: Brain },
     { v: "review", label: labels.review, icon: RefreshCcw, badge: summary?.due },
     { v: "mistakes", label: labels.mistakes, icon: AlertTriangle, badge: summary?.weak },
+    // Dental-only: the authored clinical-case simulator.
+    ...(domain === "dental"
+      ? [{ v: "clinical" as View, label: labels.clinicalCases, icon: Stethoscope }]
+      : []),
     { v: "analytics", label: labels.analytics, icon: BarChart3 },
     { v: "battle", label: labels.studyBattle, icon: Swords },
     { v: "map", label: labels.knowledgeMap, icon: Network },
     { v: "history", label: labels.history, icon: HistoryIcon },
   ];
-  const training = new Set<View>(["daily", "recall", "review", "mistakes"]);
+  const training = new Set<View>(["daily", "recall", "review", "mistakes", "clinical"]);
 
   return (
     <div className="space-y-5">

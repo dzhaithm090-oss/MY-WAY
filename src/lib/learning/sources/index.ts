@@ -19,3 +19,4 @@ export function getCards(domain: LearnDomain, locale: ExpLocale): RecallCard[] {
 
 export { germanSource } from "./german";
 export { dentalSource } from "./dental";
+export { clinicalCases, type ClinicalCaseView, type CaseBlock } from "./dentalCases";

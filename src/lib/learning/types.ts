@@ -28,7 +28,7 @@ export interface RecallChoice {
 export interface RecallCard {
   id: string;
   domain: LearnDomain;
-  kind: "vocab" | "mcq" | "clinical";
+  kind: "vocab" | "mcq" | "clinical" | "grammar";
   /** Topic / specialty / level, used for filtering and the knowledge map. */
   group: string;
   prompt: string;
