@@ -95,6 +95,8 @@ export function TreatmentPlanner({ cases, labels, record, onComplete }: Props) {
           <Badge variant="outline">{c.group}</Badge>
         </div>
 
+        <p className="text-sm text-muted-foreground">{labels.plannerIntro}</p>
+
         <div className="space-y-1.5">
           {c.presentation.map((b, i) => (
             <p key={i} className="text-sm">

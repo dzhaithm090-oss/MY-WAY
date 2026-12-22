@@ -95,6 +95,7 @@ export interface HubLabels {
   plannerCorrect: string;
   plannerWrong: string;
   imageQuiz: string;
+  imageQuizConsigne: string;
   radiographNote: string;
   micLabel: string;
   micListening: string;
@@ -191,6 +192,7 @@ export const LABELS: Record<UiLocale, HubLabels> = {
     plannerCorrect: "ترتيب صحيح ✓",
     plannerWrong: "الترتيب غير صحيح. الترتيب الصحيح:",
     imageQuiz: "اختبار الصور",
+    imageQuizConsigne: "انظر إلى الصورة ثمّ اختر الإجابة الصحيحة.",
     radiographNote: "لإضافة صور شعاعية/سريرية حقيقية يلزم مصدر مرخّص؛ لم تُضمّن صور مرخّصة. الأسئلة الحالية تعتمد أصولاً أصلية (رموز/مخطّطات) ومعلومات تشريحية واقعية.",
     micLabel: "تحدّث (التعرّف على الكلام من المتصفّح)",
     micListening: "يستمع…",
@@ -285,6 +287,7 @@ export const LABELS: Record<UiLocale, HubLabels> = {
     plannerCorrect: "Ordre correct ✓",
     plannerWrong: "Ordre incorrect. Ordre correct :",
     imageQuiz: "Quiz d'images",
+    imageQuizConsigne: "Observe l'image, puis choisis la bonne réponse.",
     radiographNote: "Ajouter de vraies radiographies/photos cliniques nécessite une source sous licence ; aucune image sous licence n'est incluse. Les questions actuelles reposent sur des éléments originaux (emojis/schémas) et des informations anatomiques réelles.",
     micLabel: "Parler (reconnaissance vocale du navigateur)",
     micListening: "Écoute…",

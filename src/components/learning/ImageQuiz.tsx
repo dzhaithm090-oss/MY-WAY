@@ -81,6 +81,7 @@ export function ImageQuiz({ items, labels, record, onComplete }: Props) {
           <img src={it.imageUrl} alt={it.stem} className="mx-auto max-h-56 rounded-lg" />
         )}
 
+        {!answered && <p className="text-sm text-muted-foreground">{labels.imageQuizConsigne}</p>}
         <p className="text-base font-semibold leading-relaxed">{it.stem}</p>
 
         <div className="flex flex-col gap-2">

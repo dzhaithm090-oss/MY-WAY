@@ -90,6 +90,7 @@ export function ClinicalCaseSimulator({ cases, labels, record, onComplete }: Pro
         <Blocks blocks={c.presentation} />
 
         <div className="space-y-3 border-t border-border pt-3">
+          {!answered && <p className="text-sm text-muted-foreground">{labels.caseIntro}</p>}
           <p className="font-medium">{c.stem}</p>
           <div className="flex flex-col gap-2">
             {c.choices.map((choice, i) => {
