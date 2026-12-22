@@ -12,7 +12,7 @@ import { buildSystemPrompt } from "./prompts";
  * public Messages API (anthropic-version 2023-06-01).
  */
 const ANTHROPIC_URL = "https://api.anthropic.com/v1/messages";
-const DEFAULT_MODEL = "claude-3-5-sonnet-latest";
+const DEFAULT_MODEL = "claude-sonnet-5-6";
 const MAX_TOKENS = 1024;
 
 export function hasApiKey(): boolean {

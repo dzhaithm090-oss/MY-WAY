@@ -47,4 +47,31 @@ describe("local assistant (temporary stub)", () => {
     expect(r.content).toContain("Bonjour");
     expect(r.content).toContain("planning"); // French planner hint
   });
+
+  it("responds in English when the locale is en (no longer falling back to Arabic)", async () => {
+    const r = await localAssistant.respond({
+      messages: [{ id: "1", role: "user", content: "How do I add a task?", createdAt: "t" }],
+      context: { module: "planner" },
+      locale: "en",
+    });
+    expect(r.local).toBe(true);
+    expect(r.content).toContain("How do I add a task?");
+    expect(r.content).toContain("planner"); // English planner hint
+    expect(r.content).not.toMatch(/[\u0600-\u06FF]/); // contains no Arabic characters
+  });
+
+  it("knows the german-dialog module in all three languages", async () => {
+    for (const [locale, needle] of [
+      ["ar", "حوار الألمانية"],
+      ["fr", "Dialogue allemand"],
+      ["en", "German dialog"],
+    ] as const) {
+      const r = await localAssistant.respond({
+        messages: [{ id: "1", role: "user", content: "x", createdAt: "t" }],
+        context: { module: "german-dialog" },
+        locale,
+      });
+      expect(r.content).toContain(needle);
+    }
+  });
 });
