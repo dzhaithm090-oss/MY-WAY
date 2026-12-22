@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, usePathname, useSearchParams } from "next/navigation";
 import {
   CalendarCheck,
@@ -39,6 +39,7 @@ import {
   type HistoryEntry,
   type ClinicalCaseView,
   clinicalCases,
+  getCards,
 } from "@/lib/learning";
 import { LABELS, type HubLabels } from "./labels";
 import { TrainingRunner } from "./TrainingRunner";
@@ -109,6 +110,10 @@ export function LearningHub() {
   const [imageQuizItems, setImageQuizItems] = useState<ImageQuizItem[] | null>(null);
   const [doneMsg, setDoneMsg] = useState<string | null>(null);
 
+  // Tracks the last navigation signature so the loader can tell a real view
+  // change from a mere explanation-language switch.
+  const navRef = useRef({ view: "home" as View, domain, group, exp });
+
   const refreshSummary = useCallback(async () => {
     setSummary(await engine.hubSummary(domain, exp));
   }, [domain, exp]);
@@ -130,8 +135,27 @@ export function LearningHub() {
   // domain / explanation locale / topic group) changes — this is what makes
   // Back, Forward, deep links and refresh all land on a correctly-loaded view.
   useEffect(() => {
+    const prev = navRef.current;
+    // A pure explanation-language switch (same view/domain/group) must NOT
+    // restart a running activity: re-localise it in place, keeping its order
+    // and all progress (current question, given answers, score).
+    const onlyExpChanged =
+      prev.view === view && prev.domain === domain && prev.group === group && prev.exp !== exp;
+    navRef.current = { view, domain, group, exp };
+
     let alive = true;
     (async () => {
+      if (onlyExpChanged) {
+        const byId = new Map(getCards(domain, exp).map((c) => [c.id, c]));
+        setSessionCards((cur) => (cur ? cur.map((c) => byId.get(c.id) ?? c) : cur));
+        setCaseViews((cur) => (cur ? clinicalCases(exp) : cur));
+        setImageQuizItems((cur) => (cur ? dentalImageQuiz(exp) : cur));
+        if (view === "map") {
+          const mp = await engine.knowledgeMap(domain, exp);
+          if (alive) setMap(mp);
+        }
+        return;
+      }
       if (view === "daily") {
         if (alive) setSessionCards(engine.dailyPlan(domain, exp, todayStr()));
       } else if (view === "recall") {
@@ -329,7 +353,7 @@ export function LearningHub() {
           {isTraining &&
             (sessionCards ? (
               <TrainingRunner
-                key={`${view}-${domain}-${exp}-${group ?? ""}`}
+                key={`${view}-${domain}-${group ?? ""}`}
                 cards={sessionCards}
                 labels={labels}
                 record={record}
@@ -342,7 +366,7 @@ export function LearningHub() {
           {view === "clinical" &&
             (caseViews ? (
               <ClinicalCaseSimulator
-                key={`clinical-${exp}`}
+                key="clinical-session"
                 cases={caseViews}
                 labels={labels}
                 record={recordCase}
@@ -355,7 +379,7 @@ export function LearningHub() {
           {view === "planner" &&
             (caseViews ? (
               <TreatmentPlanner
-                key={`planner-${exp}`}
+                key="planner-session"
                 cases={caseViews}
                 labels={labels}
                 record={recordPlanner}
@@ -368,7 +392,7 @@ export function LearningHub() {
           {view === "imagequiz" &&
             (imageQuizItems ? (
               <ImageQuiz
-                key={`imagequiz-${exp}`}
+                key="imagequiz-session"
                 items={imageQuizItems}
                 labels={labels}
                 record={recordQuiz}

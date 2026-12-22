@@ -24,7 +24,7 @@ interface Props {
  */
 export function ImageQuiz({ items, labels, record, onComplete }: Props) {
   const [index, setIndex] = useState(0);
-  const [answered, setAnswered] = useState<null | { given: string; correct: boolean }>(null);
+  const [answered, setAnswered] = useState<null | { given: string; correct: boolean; choiceIndex?: number }>(null);
   const [score, setScore] = useState(0);
   const [busy, setBusy] = useState(false);
 
@@ -34,11 +34,11 @@ export function ImageQuiz({ items, labels, record, onComplete }: Props) {
   const it = items[index];
   const isLast = index === total - 1;
 
-  async function choose(opt: { text: string; correct: boolean }) {
+  async function choose(opt: { text: string; correct: boolean }, choiceIndex: number) {
     if (answered || busy) return;
     setBusy(true);
     try {
-      setAnswered({ given: opt.text, correct: opt.correct });
+      setAnswered({ given: opt.text, correct: opt.correct, choiceIndex });
       if (opt.correct) setScore((s) => s + 1);
       await record(it.id, opt.correct);
     } finally {
@@ -84,15 +84,15 @@ export function ImageQuiz({ items, labels, record, onComplete }: Props) {
         <p className="text-base font-semibold leading-relaxed">{it.stem}</p>
 
         <div className="flex flex-col gap-2">
-          {it.options.map((opt) => {
-            const chosen = answered?.given === opt.text;
+          {it.options.map((opt, i) => {
+            const chosen = answered?.choiceIndex === i;
             const state = answered ? (opt.correct ? "correct" : chosen ? "wrong" : "idle") : "idle";
             return (
               <button
                 key={opt.text}
                 type="button"
                 disabled={Boolean(answered) || busy}
-                onClick={() => void choose(opt)}
+                onClick={() => void choose(opt, i)}
                 className={cn(
                   "rounded-lg border px-4 py-2.5 text-start text-sm transition-colors disabled:cursor-default",
                   state === "correct" && "border-emerald-500 bg-emerald-500/10",

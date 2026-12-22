@@ -45,6 +45,21 @@ describe("dental source (read-only from existing MCQ bank + cases)", () => {
   });
 });
 
+describe("locale-stable card identity (enables in-place re-localisation)", () => {
+  // The hub re-localises a running session by mapping each card to its new-
+  // locale version by id, keeping order. That is only safe if getCards returns
+  // the same ids in the same order for every locale.
+  it("returns the same id sequence across locales for both domains", () => {
+    for (const domain of ["german", "dental"] as const) {
+      const ar = getCards(domain, "ar").map((c) => c.id);
+      const fr = getCards(domain, "fr").map((c) => c.id);
+      const en = getCards(domain, "en").map((c) => c.id);
+      expect(fr).toEqual(ar);
+      expect(en).toEqual(ar);
+    }
+  });
+});
+
 describe("domain separation at the source", () => {
   it("never mixes domains", () => {
     expect(getCards("german", "fr").every((c) => c.domain === "german")).toBe(true);

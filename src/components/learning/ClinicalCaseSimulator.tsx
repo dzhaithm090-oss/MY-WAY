@@ -37,7 +37,7 @@ function Blocks({ blocks }: { blocks: ClinicalCaseView["presentation"] }) {
  */
 export function ClinicalCaseSimulator({ cases, labels, record, onComplete }: Props) {
   const [index, setIndex] = useState(0);
-  const [answered, setAnswered] = useState<null | { given: string; correct: boolean }>(null);
+  const [answered, setAnswered] = useState<null | { given: string; correct: boolean; choiceIndex?: number }>(null);
   const [score, setScore] = useState(0);
   const [busy, setBusy] = useState(false);
 
@@ -49,12 +49,12 @@ export function ClinicalCaseSimulator({ cases, labels, record, onComplete }: Pro
   const c = cases[index];
   const isLast = index === total - 1;
 
-  async function choose(text: string) {
+  async function choose(text: string, choiceIndex: number) {
     if (answered || busy) return;
     setBusy(true);
     try {
       const res = await record(c.questionCardId, text);
-      setAnswered({ given: text, correct: res.correct });
+      setAnswered({ given: text, correct: res.correct, choiceIndex });
       if (res.correct) setScore((s) => s + 1);
     } finally {
       setBusy(false);
@@ -92,15 +92,15 @@ export function ClinicalCaseSimulator({ cases, labels, record, onComplete }: Pro
         <div className="space-y-3 border-t border-border pt-3">
           <p className="font-medium">{c.stem}</p>
           <div className="flex flex-col gap-2">
-            {c.choices.map((choice) => {
-              const chosen = answered?.given === choice.text;
+            {c.choices.map((choice, i) => {
+              const chosen = answered?.choiceIndex === i;
               const state = answered ? (choice.correct ? "correct" : chosen ? "wrong" : "idle") : "idle";
               return (
                 <button
                   key={choice.text}
                   type="button"
                   disabled={Boolean(answered) || busy}
-                  onClick={() => choose(choice.text)}
+                  onClick={() => choose(choice.text, i)}
                   className={cn(
                     "rounded-lg border px-4 py-2.5 text-start text-sm transition-colors disabled:cursor-default",
                     state === "correct" && "border-emerald-500 bg-emerald-500/10",

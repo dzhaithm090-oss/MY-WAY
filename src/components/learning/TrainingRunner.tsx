@@ -32,7 +32,7 @@ interface TrainingRunnerProps {
 export function TrainingRunner({ cards, labels, record, onComplete }: TrainingRunnerProps) {
   const [index, setIndex] = useState(0);
   const [typed, setTyped] = useState("");
-  const [answered, setAnswered] = useState<null | { given: string; correct: boolean }>(null);
+  const [answered, setAnswered] = useState<null | { given: string; correct: boolean; choiceIndex?: number }>(null);
   const [score, setScore] = useState(0);
   const [busy, setBusy] = useState(false);
 
@@ -64,13 +64,13 @@ export function TrainingRunner({ cards, labels, record, onComplete }: TrainingRu
   const card = cards[index];
   const isLast = index === total - 1;
 
-  async function submit(given: string) {
+  async function submit(given: string, choiceIndex?: number) {
     if (busy || answered) return;
     if (!given.trim()) return;
     setBusy(true);
     try {
       const res = await record(card, given);
-      setAnswered({ given, correct: res.correct });
+      setAnswered({ given, correct: res.correct, choiceIndex });
       if (res.correct) setScore((s) => s + 1);
     } finally {
       setBusy(false);
@@ -132,8 +132,10 @@ export function TrainingRunner({ cards, labels, record, onComplete }: TrainingRu
 
         {card.choices && card.choices.length > 0 ? (
           <div className="flex flex-col gap-2">
-            {card.choices.map((choice) => {
-              const chosen = answered?.given === choice.text;
+            {card.choices.map((choice, i) => {
+              // Match the chosen option by index so the highlight survives an
+              // explanation-language switch (choice text changes, index doesn't).
+              const chosen = answered?.choiceIndex === i;
               const showState = answered
                 ? choice.correct
                   ? "correct"
@@ -146,7 +148,7 @@ export function TrainingRunner({ cards, labels, record, onComplete }: TrainingRu
                   key={choice.text}
                   type="button"
                   disabled={Boolean(answered) || busy}
-                  onClick={() => submit(choice.text)}
+                  onClick={() => submit(choice.text, i)}
                   className={cn(
                     "rounded-lg border px-4 py-2.5 text-start text-sm transition-colors disabled:cursor-default",
                     showState === "correct" && "border-emerald-500 bg-emerald-500/10",
